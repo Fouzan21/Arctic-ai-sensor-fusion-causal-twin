@@ -1,0 +1,2112 @@
+<!doctype html><html lang="en" data-theme="light"><head><script>addEventListener('message',function(e){if(e.data&&e.data.arctic==='home')location.href='../02-home.html'});</script><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>Meridian Factory Twin</title><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;600&display=swap"><style>
+/* Layout: full-bleed 3D stage; floating glass panels (diagnostics left, inspector right, tools bottom, causal twin as bottom sheet) */
+:root{
+  --bg:#e9eef6; --panel:rgba(255,255,255,.84); --solid:#fff; --ink:#101a2e; --mute:#5d6a82; --line:rgba(30,52,100,.12); --accent:#1f5fe0; --on-accent:#fff;
+  --ok:#0a9a72; --warn:#c77700; --fail:#d92643; --restart:#6d49e0; --cal:#1668d8; --shadow:0 10px 34px rgba(40,66,120,.14);
+  --disp:'Space Grotesk',system-ui,sans-serif; --body:'Inter',system-ui,sans-serif; --mono:'JetBrains Mono',ui-monospace,monospace;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#080b12; --panel:rgba(16,21,34,.82); --solid:#121828; --ink:#e8eefc; --mute:#8d9ab5; --line:rgba(150,175,235,.14); --accent:#4d86ff; --on-accent:#fff;
+  --ok:#25d6a2; --warn:#ffb53d; --fail:#ff5a70; --restart:#a58bff; --cal:#52a2ff; --shadow:0 12px 40px rgba(0,0,0,.5); color-scheme:dark }}
+:root[data-theme="dark"]{
+  --bg:#080b12; --panel:rgba(16,21,34,.82); --solid:#121828; --ink:#e8eefc; --mute:#8d9ab5; --line:rgba(150,175,235,.14); --accent:#4d86ff; --on-accent:#fff;
+  --ok:#25d6a2; --warn:#ffb53d; --fail:#ff5a70; --restart:#a58bff; --cal:#52a2ff; --shadow:0 12px 40px rgba(0,0,0,.5); color-scheme:dark }
+html,body{height:100%}
+body{background:var(--bg);color:var(--ink);font:13px/1.45 var(--body);overflow:hidden}
+*{box-sizing:border-box}
+#app{position:relative;height:100%;overflow:hidden}
+#stage{position:absolute;inset:0;touch-action:none}
+#stage canvas{display:block}
+button,select{font:inherit;color:inherit}
+button{cursor:pointer;background:none;border:0;padding:0;text-align:left}
+button:disabled{opacity:.5;cursor:default}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+h1,h2,h3{font-family:var(--disp);margin:0;text-wrap:balance}
+time,.mono{font-family:var(--mono);font-variant-numeric:tabular-nums}
+.glass{background:var(--panel);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow);backdrop-filter:blur(16px) saturate(1.3);-webkit-backdrop-filter:blur(16px) saturate(1.3)}
+.s-ok{--st:var(--ok)}.s-warn{--st:var(--warn)}.s-fail,.s-replace{--st:var(--fail)}.s-restart{--st:var(--restart)}.s-cal{--st:var(--cal)}
+.chip{display:inline-block;padding:2px 9px;border-radius:99px;font-size:11px;font-weight:600;color:var(--st);background:color-mix(in srgb,var(--st) 14%,transparent);white-space:nowrap}
+.btn{padding:7px 12px;border-radius:9px;border:1px solid var(--line);background:var(--solid);font-weight:500;white-space:nowrap}
+.btn:hover{border-color:var(--accent)}
+.btn[aria-pressed="true"]{background:color-mix(in srgb,var(--accent) 16%,var(--solid));color:var(--accent);border-color:transparent}
+.btn.primary{background:var(--accent);color:var(--on-accent);border-color:transparent}
+.btn.danger{background:var(--fail);color:#fff;border-color:transparent;font-weight:600}
+
+header{position:absolute;top:10px;left:max(16px,env(safe-area-inset-left,0px));right:max(16px,env(safe-area-inset-right,0px));display:flex;gap:18px;align-items:center;padding:8px 14px;z-index:5}
+.brand{display:flex;align-items:center;gap:10px;margin-right:auto;min-width:0}
+.brand svg{flex:none;color:var(--accent)}
+.brand h1{font-size:16px;line-height:1.15;white-space:nowrap}
+.brand small{display:block;color:var(--mute);font-size:11px;white-space:nowrap}
+.kpi{display:flex;flex-direction:column;line-height:1.2}
+.kpi small{color:var(--mute);font-size:10.5px}
+.kpi b{font:600 15px var(--mono);font-variant-numeric:tabular-nums;white-space:nowrap}
+.kpi.s-ok b,.kpi.s-warn b,.kpi.s-fail b{color:var(--st)}
+
+#left{position:absolute;top:76px;bottom:16px;left:max(16px,env(safe-area-inset-left,0px));width:300px;display:flex;flex-direction:column;z-index:4;overflow:hidden}
+.hide-left #left{display:none}
+.ph{padding:12px 14px 8px}
+.ph h2{font-size:14px;display:flex;align-items:center;gap:8px}
+.live{width:8px;height:8px;border-radius:50%;background:var(--ok);animation:pulse 1.4s infinite}
+@keyframes pulse{50%{opacity:.25}}
+.ph p{margin:2px 0 0;color:var(--mute);font-size:11.5px}
+.counts{display:grid;grid-template-columns:repeat(4,1fr);margin:0 14px;border-block:1px solid var(--line);padding:7px 0}
+.counts div{color:var(--mute);font-size:10.5px}
+.counts b{display:block;font:600 17px var(--mono);color:var(--st)}
+#types{display:flex;flex-wrap:wrap;gap:4px;padding:8px 14px}
+#types span{font:10px var(--mono);padding:2px 6px;border-radius:5px;border:1px solid var(--line);color:var(--mute)}
+#types span.s-warn{color:var(--st);border-color:var(--st)}
+.tabs{display:flex;gap:2px;padding:0 10px;border-bottom:1px solid var(--line)}
+.tabs button{padding:7px 8px;color:var(--mute);font-weight:600;font-size:12px;border-bottom:2px solid transparent}
+.tabs button[aria-selected="true"]{color:var(--ink);border-bottom-color:var(--accent)}
+.scroll{flex:1;overflow-y:auto;min-height:0;scrollbar-width:thin}
+#feed{list-style:none;margin:0;padding:4px 0}
+#feed li{display:grid;grid-template-columns:auto 1fr;column-gap:8px;padding:6px 14px;border-bottom:1px solid var(--line)}
+#feed time{font-size:10.5px;color:var(--mute)}
+#feed button{font:600 10.5px var(--mono);color:var(--st);justify-self:start}
+#feed p{grid-column:1/-1;margin:1px 0 0;font-size:11.5px}
+#feed li.s-fail,#feed li.s-warn{background:color-mix(in srgb,var(--st) 9%,transparent)}
+.assetrow{display:grid;grid-template-columns:8px 66px 1fr;gap:8px;align-items:center;width:100%;padding:7px 14px;border-bottom:1px solid var(--line)}
+.assetrow i{width:8px;height:8px;border-radius:50%;background:var(--st)}
+.assetrow b{font:600 11px var(--mono)}
+.assetrow span{color:var(--mute);font-size:12px}
+.assetrow:hover,.assetrow.on{background:color-mix(in srgb,var(--accent) 12%,transparent)}
+.hist{display:block;width:100%;padding:9px 14px;border-bottom:1px solid var(--line)}
+.hist b{font:600 11px var(--mono);display:block}.hist span{display:block}.hist small{color:var(--mute)}
+.empty{padding:14px;color:var(--mute);margin:0}
+
+#inspector{position:absolute;top:76px;bottom:16px;right:max(16px,env(safe-area-inset-right,0px));width:328px;z-index:6;display:flex;flex-direction:column;overflow:hidden}
+.ih{padding:12px 14px 10px;display:grid;grid-template-columns:1fr auto;gap:2px 8px;border-bottom:1px solid var(--line)}
+.ih small{color:var(--mute);font:11px var(--mono)}
+.ih h2{font-size:17px;grid-column:1}
+.ih .x{grid-row:1;grid-column:2;color:var(--mute);font-size:20px;line-height:1;padding:0 4px}
+.ib{padding:10px 14px 14px;display:flex;flex-direction:column;gap:10px}
+.fusion .top{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.fusion b{font:600 22px var(--mono)}
+.fusion small{color:var(--mute)}
+.fusion canvas,#tChart{width:100%;height:78px;display:block}
+.key{display:flex;flex-wrap:wrap;gap:3px 10px;font:10px var(--mono);color:var(--mute)}
+.key i{display:inline-block;width:8px;height:3px;margin-right:4px;vertical-align:middle}
+.sensor{display:grid;grid-template-columns:4px 1fr auto 76px;gap:8px;align-items:center;width:100%;padding:6px 8px 6px 0;border:1px solid var(--line);border-radius:9px;margin-bottom:5px;overflow:hidden}
+.sensor .sw{align-self:stretch;background:var(--st);margin-block:-6px}
+.sensor.on{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 9%,transparent)}
+.sensor b{display:block;font-size:12px}.sensor small{color:var(--mute);font:10px var(--mono)}
+.sv{text-align:right}.sv b{font:600 13px var(--mono);font-variant-numeric:tabular-nums}
+.sensor.s-fail .sv b,.sensor.s-replace .sv b,.sensor.s-restart .sv b{color:var(--st);font-size:10.5px}
+.sensor canvas{width:76px;height:24px}
+.dh{display:flex;justify-content:space-between;align-items:center}
+.range{position:relative;height:7px;border-radius:4px;background:color-mix(in srgb,var(--ok) 35%,transparent);margin:8px 0}
+.range i{position:absolute;top:0;bottom:0}.warnz{background:var(--warn)}.critz{background:var(--fail)}
+.range em{position:absolute;top:-3px;width:3px;height:13px;background:var(--ink);border-radius:2px;transition:left .25s linear}
+dl{display:grid;grid-template-columns:auto 1fr;gap:3px 10px;margin:0}
+dt{color:var(--mute)}dd{margin:0;text-align:right;font:11.5px var(--mono);font-variant-numeric:tabular-nums}
+.row{display:flex;gap:6px;flex-wrap:wrap}
+#reportText{font:10.5px/1.5 var(--mono);white-space:pre-wrap;overflow-wrap:anywhere;background:var(--solid);border:1px solid var(--line);border-radius:8px;padding:10px;margin:0 0 6px;user-select:text}
+
+#tools{position:absolute;bottom:16px;left:50%;transform:translateX(-50%);display:flex;gap:6px;padding:6px;z-index:5;align-items:center;max-width:calc(100% - 32px);overflow-x:auto}
+@media (min-width:1041px){
+  body:not(.hide-left) #tools{left:calc(50% + 150px)}
+  body.has-sel:not(.hide-left) #tools{left:316px;transform:none;max-width:calc(100% - 676px)}
+}
+#tools .btn,#tools select{flex:none}
+select{padding:7px 8px;border-radius:9px;border:1px solid var(--line);background:var(--solid);max-width:100%}
+
+#banner{position:absolute;top:76px;left:50%;transform:translateX(-50%);width:min(440px,calc(100% - 32px));padding:11px 14px;z-index:7;border-color:var(--st);border-width:1.5px}
+@media (min-width:1041px){body:not(.hide-left) #banner{left:calc(50% + 150px)}body.has-sel:not(.hide-left) #banner{left:calc(50% - 14px);width:min(440px,calc(100% - 700px))}}
+#banner .t{display:flex;justify-content:space-between;gap:10px}
+#banner h3{font-size:14.5px;color:var(--st)}
+#banner p{margin:1px 0 0;color:var(--mute)}
+#bBar{height:5px;border-radius:3px;background:var(--line);margin-top:8px;overflow:hidden}
+#bBar i{display:block;height:100%;background:var(--st);transition:width .25s linear}
+#banner .row{margin-top:8px}
+#banner .row:not(:has(button:not([hidden]))){display:none}
+
+#labels{position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:2}
+#labels>*{position:absolute;left:0;top:0;white-space:nowrap}
+.zl{font:600 11px var(--disp);padding:3px 8px;border-radius:6px;background:var(--panel);border:1px solid var(--line);box-shadow:0 3px 10px rgba(0,0,0,.1)}
+.pin{pointer-events:auto;background:var(--st);color:#fff;padding:6px 10px;border-radius:8px;box-shadow:0 6px 20px rgba(0,0,0,.3);text-align:left;z-index:3}
+.pin b{display:block;font-size:12px}.pin span{font:10.5px var(--mono)}
+.pin::after{content:"";position:absolute;left:50%;top:100%;border:6px solid transparent;border-top-color:var(--st);transform:translateX(-50%)}
+#tip{position:fixed;z-index:20;pointer-events:none;background:var(--solid);border:1px solid var(--line);border-radius:8px;padding:6px 10px;box-shadow:var(--shadow);max-width:230px}
+#tip b{display:block;font-size:12px}#tip span{color:var(--st);font-size:11px;font-weight:600}
+#toast{position:absolute;bottom:78px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:8px 16px;border-radius:99px;font-weight:600;z-index:12;max-width:calc(100% - 32px)}
+
+#twin{position:absolute;left:max(16px,env(safe-area-inset-left,0px));right:360px;bottom:16px;max-height:52%;z-index:8;display:flex;flex-direction:column;overflow:hidden;border-color:var(--accent)}
+.replaying #left,.replaying #tools,.replaying #toast{display:none}
+.replaying #stage canvas{filter:saturate(.72) contrast(1.04)}
+.th{display:flex;gap:10px;align-items:center;padding:10px 14px;border-bottom:1px solid var(--line)}
+.th div{margin-right:auto;min-width:0}.th h2{font-size:15px}.th small{color:var(--mute)}
+.tb{overflow-y:auto;padding:10px 14px 14px;display:flex;flex-direction:column;gap:10px}
+.controls{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.controls .mono{margin-left:auto;font-size:12px}
+#tCaption{margin:0;font-weight:600;min-height:2.9em}
+.track{position:relative}
+#tScrub{width:100%;accent-color:var(--accent);margin:0;display:block}
+#tMarks{position:relative;height:22px;margin:0 8px}
+.mark{position:absolute;transform:translateX(-50%);width:18px;height:18px;border-radius:50%;font:600 10px var(--mono);text-align:center;color:#fff;background:var(--k)}
+.k-cause{--k:var(--cal)}.k-warn{--k:var(--warn)}.k-fail{--k:var(--fail)}.k-act{--k:var(--restart)}.k-ok{--k:var(--ok)}
+.cols{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.cols h3{font-size:12.5px;margin-bottom:6px}
+#tEvents{list-style:none;margin:0;padding:0}
+#tEvents button{display:grid;grid-template-columns:1fr auto;gap:0 8px;width:100%;padding:5px 8px;border-radius:7px}
+#tEvents b{color:var(--k);font-size:12px}#tEvents time{font-size:10.5px;color:var(--mute)}
+#tEvents span{grid-column:1/-1;font-size:11.5px;color:var(--mute)}
+#tEvents button.on{background:color-mix(in srgb,var(--k) 14%,transparent)}#tEvents button.on span{color:var(--ink)}
+#tChain{list-style:none;padding:0;margin:0 0 10px}
+#tChain li{position:relative;padding:5px 9px;border:1px solid var(--line);border-radius:7px;margin-bottom:12px}
+#tChain li:not(:last-child)::after{content:"↓";position:absolute;left:12px;top:100%;line-height:12px;color:var(--mute);font-size:11px}
+#tChain li:first-child{border-color:var(--cal);font-weight:600}
+.factor{display:grid;grid-template-columns:1fr auto;gap:1px 8px;margin-bottom:5px;font-size:11.5px}
+.factor i{grid-column:1/-1;height:4px;background:var(--accent);border-radius:2px}
+#tFix{margin:0 0 8px;padding-left:18px}#tFix li{margin-bottom:5px}
+.note{color:var(--mute);margin:0 0 8px}
+
+#replayBadge{display:none;position:absolute;top:76px;left:50%;transform:translateX(-50%);background:var(--accent);color:var(--on-accent);padding:5px 14px;border-radius:99px;font-weight:600;font-size:12px;z-index:5;white-space:nowrap}
+.replaying #replayBadge{display:block}
+@media (max-width:1040px){#replayBadge{top:112px}}
+#failDlg{position:absolute;inset:0;background:rgba(5,10,22,.45);z-index:15;display:grid;place-items:center;padding:16px}
+.dlg{width:min(420px,100%);padding:18px;background:var(--solid);display:flex;flex-direction:column;gap:11px;max-height:100%;overflow:auto}
+.dlg label{display:flex;flex-direction:column;gap:4px;color:var(--mute);font-weight:500}
+.dlg select{color:var(--ink);width:100%}
+.dlg fieldset{border:0;padding:0;margin:0;display:grid;gap:6px}
+.dlg fieldset label{flex-direction:row;gap:9px;align-items:flex-start;border:1px solid var(--line);border-radius:9px;padding:9px;color:var(--ink);cursor:pointer}
+.dlg fieldset small{display:block;color:var(--mute);font-weight:400}
+#fNote{color:var(--fail);margin:0}#fNote:empty{display:none}
+#loading{position:absolute;inset:0;display:grid;place-items:center;font:600 15px var(--disp);color:var(--mute);z-index:30;pointer-events:none}
+.sim{position:absolute;right:max(16px,env(safe-area-inset-right,0px));bottom:4px;font-size:10px;color:var(--mute);z-index:1;pointer-events:none}
+
+@media (max-width:1280px){header .kpi.opt{display:none}}
+@media (max-width:1040px){
+  header{gap:12px;flex-wrap:wrap;row-gap:4px}
+  #left{display:none;top:auto;height:58%;bottom:66px;right:max(16px,env(safe-area-inset-right,0px));width:auto}
+  .show-left #left{display:flex}.show-left.hide-left #left{display:flex}
+  #inspector{top:auto;height:52%;left:max(16px,env(safe-area-inset-left,0px));width:auto;bottom:66px}
+  #banner{top:112px}
+  #twin{right:max(16px,env(safe-area-inset-right,0px));max-height:62%}
+  .replaying #inspector{display:none}
+  .cols{grid-template-columns:1fr}
+}
+@media (max-width:620px){header .kpi.mid{display:none}.brand small{display:none}.sim{display:none}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+#loading{background:var(--bg);opacity:1;transition:opacity 1.1s ease;z-index:40}
+#loading.done{opacity:0}
+.ld{display:grid;gap:10px;justify-items:center;text-align:center}
+.ld b{font:700 34px var(--disp);letter-spacing:.34em;padding-left:.34em;color:var(--ink)}
+.ld span{font:500 11px var(--mono);letter-spacing:.24em;text-transform:uppercase;color:var(--mute)}
+.ld i{display:block;width:190px;height:2px;background:var(--line);overflow:hidden;border-radius:2px;margin-top:8px}
+.ld u{display:block;width:40%;height:100%;background:var(--accent);animation:ldb 1.2s ease-in-out infinite}
+@keyframes ldb{0%{transform:translateX(-110%)}100%{transform:translateX(280%)}}
+#stage::after{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(120% 95% at 50% 45%,transparent 58%,rgba(6,10,22,.3))}
+#app::before,#app::after{content:"";position:absolute;left:0;right:0;height:0;background:#05070c;z-index:20;pointer-events:none;transition:height 1.2s ease}
+#app.intro::before{top:0;height:9vh}#app.intro::after{bottom:0;height:9vh}
+header,#left,#tools{transition:opacity 1.2s ease .3s}
+#app.intro header,#app.intro #left,#app.intro #tools{opacity:0;pointer-events:none}
+
+[hidden]{display:none!important}
+</style>
+<style id="arctic-layout">
+/* ===== Arctic layout: top bar / 3D stage + bottom control strip / right report panel ===== */
+#app{display:flex!important;flex-direction:column;height:100%;background:var(--bg)}
+#app>header{position:static!important;flex:none;margin:0;border:0!important;border-bottom:1px solid var(--line)!important;border-radius:0!important;background:rgba(5,5,6,.96)!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;padding:10px clamp(14px,2vw,24px);z-index:30;left:auto;right:auto;top:auto}
+#work{flex:1;min-height:0;display:flex;position:relative}
+#viewcol{flex:1;min-width:0;display:flex;flex-direction:column;position:relative}
+#viewcol #main{position:relative;flex:1;min-height:0;overflow:hidden}
+#stage{position:absolute;inset:0}
+#loading{position:fixed!important}
+#main::before,#main::after{content:"";position:absolute;left:0;right:0;height:0;background:#05070c;z-index:20;pointer-events:none;transition:height .9s ease}
+#app.intro #main::before{top:0;height:9%}#app.intro #main::after{bottom:0;height:9%}
+#app::before,#app::after{display:none!important}
+#app.intro #side,#app.intro #tools,#app.intro header{opacity:0;pointer-events:none}
+#side,#tools,header{transition:opacity .9s ease .2s}
+
+/* bottom control strip: Sensors | Go to area | Run fail test | Tour | Full view */
+#tools{position:static!important;transform:none!important;left:auto!important;bottom:auto!important;max-width:none!important;flex:none;display:grid!important;grid-template-columns:repeat(var(--n,5),minmax(0,1fr));gap:0!important;padding:0!important;border:0!important;border-top:1px solid var(--line)!important;border-radius:0!important;background:#08080a!important;backdrop-filter:none!important;overflow:hidden!important;z-index:6}
+#tools>.btn,#tools>select{height:54px!important;width:100%;border:0!important;border-right:1px solid var(--line)!important;border-radius:0!important;background:transparent!important;color:var(--ink);font-weight:500;font-size:14px;letter-spacing:-.01em;transition:background .18s,color .18s}
+#tools>:last-child{border-right:0!important}
+#tools>.btn:hover,#tools>select:hover{background:#111115!important}
+#tools>.btn[aria-pressed="true"]{background:#fff!important;color:#0a0a0b!important}
+#tools>.btn.danger{color:var(--fail)}
+#tools>.btn.danger:hover{background:var(--fail)!important;color:#1a0502!important}
+#tools>select{appearance:none;-webkit-appearance:none;cursor:pointer;text-align:center;text-align-last:center;padding:0 30px!important;background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'><path d='M1 1.5l5 5 5-5' fill='none' stroke='%238c8c95' stroke-width='1.6'/></svg>")!important;background-repeat:no-repeat!important;background-position:right 14px center!important}
+#tools>select option{background:#0d0d10;color:#ececf0}
+#tools>.btn:focus-visible,#tools>select:focus-visible{outline-offset:-3px}
+.replaying #tools{display:grid!important}
+
+/* right panel: Live report | Diagnostic */
+#side{flex:none;width:clamp(330px,30vw,420px);display:flex;flex-direction:column;min-height:0;border-left:1px solid var(--line);background:#08080a;z-index:6}
+.stabs{flex:none;display:grid;grid-template-columns:1fr 1fr;border-bottom:1px solid var(--line)}
+.stabs button{height:48px;border:0;border-right:1px solid var(--line);background:none;color:var(--mute);font-weight:600;font-size:14px;position:relative;letter-spacing:-.01em;transition:color .18s,background .18s}
+.stabs button:last-child{border-right:0}
+.stabs button:hover{color:var(--ink)}
+.stabs button[aria-selected="true"]{color:var(--ink);background:#0e0e12}
+.stabs button[aria-selected="true"]::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:2px;background:linear-gradient(90deg,#8d8d95,#fff,#8d8d95)}
+.stabs button:focus-visible{outline-offset:-3px}
+#side #left,#side #inspector{position:static!important;inset:auto!important;width:auto!important;height:auto!important;flex:1;min-height:0;border:0!important;border-radius:0!important;background:transparent!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;box-shadow:none!important;display:flex;flex-direction:column;overflow:hidden;z-index:auto}
+#side[data-tab="report"] #inspector,#side[data-tab="report"] #diagEmpty{display:none!important}
+#side[data-tab="diag"] #left{display:none!important}
+#side #inspector>.scroll,#side #left .scroll{scrollbar-width:thin}
+#diagEmpty{display:none;flex:1;flex-direction:column;align-items:center;justify-content:center;gap:12px;text-align:center;padding:32px;color:var(--mute)}
+#diagEmpty b{color:var(--ink);font:700 18px var(--disp);letter-spacing:-.03em}
+#diagEmpty p{margin:0;max-width:30ch}
+#inspector[hidden]~#diagEmpty{display:flex}
+
+/* overlays now live inside the 3D area only */
+#banner{top:14px!important;left:50%!important;width:min(460px,calc(100% - 32px))!important}
+#replayBadge{top:14px!important}
+#toast{bottom:16px!important}
+#twin{left:16px!important;right:16px!important;bottom:16px!important;max-height:64%!important}
+.replaying #left{display:flex}
+.replaying #inspector{display:flex}
+#side[data-tab="report"] #inspector{display:none!important}
+
+@media (max-width:860px){
+  #work{flex-direction:column}
+  #viewcol{flex:1 1 56%}
+  #side{width:auto;flex:1 1 44%;border-left:0;border-top:1px solid var(--line)}
+  #tools{grid-template-columns:repeat(var(--n,5),minmax(104px,1fr));overflow-x:auto!important}
+  #tools>.btn,#tools>select{height:46px!important;font-size:13px}
+  #app>header{flex-wrap:wrap;gap:6px 14px}
+  header .kpi.mid,header .kpi.opt{display:none}
+}
+/* load / error panel */
+#errbox{position:fixed;inset:0;z-index:100;display:grid;place-items:center;padding:24px;background:#050506;color:var(--ink);font-family:var(--font,"Inter Tight",system-ui,sans-serif)}
+#errbox div{max-width:430px;text-align:center;display:grid;gap:14px;justify-items:center}
+#errbox b{font:800 30px "Inter Tight",system-ui,sans-serif;letter-spacing:.3em;padding-left:.3em}
+#errbox p{margin:0;color:#b9b9c1;line-height:1.5}
+#errbox .r{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin-top:4px}
+#errbox button{height:40px;padding:0 20px;border-radius:999px;border:1px solid #2a2a30;background:none;color:#ececf0;font:500 14px "Inter Tight",system-ui,sans-serif;cursor:pointer}
+#errbox button.p{background:linear-gradient(180deg,#fff,#c9c9cf);color:#0a0a0b;border-color:transparent}
+/* professional typography pass */
+#tools>.btn,#tools>select{font-size:15px!important;font-weight:650!important;letter-spacing:-.005em}
+.stabs button{font-size:15px;font-weight:700}
+#side{font-size:14px}
+#side .row b,#side h2,#side h3{font-weight:700}
+#side small,#side .sub{font-size:12.5px}
+#app>header .brand b,#app>header h1{font-weight:750}
+#app>header .kpi b{font-weight:700}
+#side #left,#side #inspector{font-size:14px;line-height:1.45}
+
+/* ===== dark Arctic chrome around a white 3D scene ===== */
+:root,:root[data-theme="light"],:root[data-theme="dark"]{
+  --bg:#050506;--panel:rgba(10,10,12,.80);--solid:#15151a;--ink:#ececf0;--mute:#9b9ba6;--line:rgba(255,255,255,.12);
+  --accent:#7fb0ff;--on-accent:#06080d;--ok:#3be0ae;--warn:#ffb53d;--fail:#ff6a4d;--restart:#b69cff;--cal:#6bb0ff;
+  --shadow:0 12px 40px rgba(0,0,0,.35);color-scheme:dark}
+html,body{background:#050506}
+#stage{background:#fff}
+#btnTheme{display:none!important}
+.brand>svg{display:none!important}
+.brand{gap:0}
+#app>header .btn.home{margin-left:6px;height:40px;padding:0 22px;border:0;border-radius:999px;background:linear-gradient(180deg,#fff,#c9c9cf);color:#0a0a0b;font-weight:700;font-size:14px;text-align:center;display:inline-flex;align-items:center;justify-content:center;transition:transform .15s}
+#app>header .btn.home:hover{transform:translateY(-1px)}
+#app>header{gap:20px}
+.kpi small{font-size:11.5px}.kpi b{font-size:16px}
+.brand h1{font-size:17px}.brand small{font-size:12px}
+.stabs button{display:flex;align-items:center;justify-content:center;text-align:center;padding:0;line-height:1}
+#tools>.btn,#tools>select{text-align:center;display:flex;align-items:center;justify-content:center}
+#tools>select{display:block}
+/* alert / calibration popup: smaller and see-through so the plant stays visible */
+#banner{top:12px!important;width:min(310px,calc(100% - 24px))!important;padding:8px 11px!important;border-width:1px!important;border-radius:11px!important;background:rgba(10,10,12,.55)!important;backdrop-filter:blur(7px) saturate(1.2);-webkit-backdrop-filter:blur(7px) saturate(1.2);box-shadow:0 6px 22px rgba(0,0,0,.25)}
+#banner h3{font-size:13px!important}
+#banner p{font-size:11.5px!important;line-height:1.35;margin:0!important}
+#banner .t{gap:8px}
+#bBar{height:3px!important;margin-top:6px!important}
+#banner .row{margin-top:6px!important;gap:5px}
+#banner .btn{padding:4px 10px!important;font-size:11.5px!important}
+#toast{background:rgba(10,10,12,.8)!important;color:#ececf0!important;border:1px solid var(--line)}
+
+#app>header{box-shadow:none!important}
+#tools{display:flex!important}
+#tools>.btn,#tools>select{flex:1 1 0;min-width:0;width:auto!important}
+#tools>select{flex:1.7 1 0;text-overflow:ellipsis;font-size:14px!important}
+#tools>#btnLeft{display:none}
+@media (max-width:860px){#tools{overflow-x:auto!important}#tools>.btn,#tools>select{flex:0 0 112px}#tools>select{flex-basis:150px}}
+
+</style>
+<style id="arctic-pills">
+/* five round (pill) control buttons, same shape as the Home button */
+#tools{position:static!important;display:flex!important;flex-wrap:wrap;justify-content:center;align-items:center;gap:10px!important;padding:12px clamp(10px,2vw,20px)!important;background:#08080a!important;border:0!important;border-top:1px solid var(--line)!important;border-radius:0!important;overflow:visible!important;max-width:none!important}
+.replaying #tools{display:flex!important}
+#tools>.btn,#tools>select{flex:0 1 auto!important;width:auto!important;min-width:0!important;height:42px!important;padding:0 24px!important;border:1px solid transparent!important;border-radius:999px!important;background:linear-gradient(180deg,#fff,#c9c9cf)!important;color:#0a0a0b!important;font-size:14px!important;font-weight:600!important;letter-spacing:-.005em;text-align:center;display:inline-flex!important;align-items:center;justify-content:center;white-space:nowrap;transition:transform .15s,background .18s,color .18s,border-color .18s}
+#tools>.btn:hover,#tools>select:hover{transform:translateY(-1px);background:#fff!important}
+#tools>.btn[aria-pressed="false"]{background:transparent!important;color:var(--ink)!important;border-color:var(--line2)!important}
+#tools>.btn[aria-pressed="false"]:hover{border-color:#6a6a72!important;background:#111115!important}
+#tools>.btn[aria-pressed="true"]{background:linear-gradient(180deg,#fff,#c9c9cf)!important;color:#0a0a0b!important}
+#tools>.btn.danger,#tools>.btn.danger[aria-pressed]{background:linear-gradient(180deg,#ff5a4a,#d92b20)!important;color:#fff!important;border-color:transparent!important}
+#tools>.btn.danger:hover{background:linear-gradient(180deg,#ff6d5f,#e53428)!important;color:#fff!important}
+#tools>select{appearance:none;-webkit-appearance:none;cursor:pointer;text-align-last:center;padding:0 40px 0 24px!important;background:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'><path d='M1 1.5l5 5 5-5' fill='none' stroke='%230a0a0b' stroke-width='1.8'/></svg>") no-repeat right 16px center,linear-gradient(180deg,#fff,#c9c9cf)!important}
+#tools>select option{background:#fff;color:#0a0a0b}
+#tools>#btnSpin,#tools>#btnWinch,#tools>#btnLeft{display:none!important}
+#tools>.btn:focus-visible,#tools>select:focus-visible{outline-offset:2px}
+@media (max-width:860px){#tools{overflow:visible!important;gap:8px!important;padding:10px!important}#tools>.btn,#tools>select{height:40px!important;padding:0 16px!important;font-size:13px!important}#tools>select{padding-right:34px!important}}
+</style>
+<style id="arctic-oneline">
+/* every control in one row: Sensors | Go to area | Run failure | Random failures | Report | Tour | Full view */
+#tools#tools{flex-wrap:nowrap!important;justify-content:stretch!important;gap:8px!important;padding:10px clamp(8px,1.4vw,18px)!important;overflow-x:auto!important;overflow-y:hidden!important;scrollbar-width:none}
+#tools#tools::-webkit-scrollbar{display:none}
+#tools#tools>.btn{flex:1 1 0!important;min-width:max-content!important;padding:0 clamp(10px,1.3vw,22px)!important;font-size:clamp(12px,1vw,14px)!important}
+#tools#tools>select{flex:1.6 1 0!important;min-width:112px!important;padding:0 32px 0 clamp(10px,1.3vw,22px)!important;font-size:clamp(12px,1vw,14px)!important;text-overflow:ellipsis;background-position:right 12px center,0 0!important}
+@media (max-width:860px){#tools#tools{overflow-x:auto!important;gap:6px!important;padding:8px!important}#tools#tools>.btn{flex:0 0 auto!important;padding:0 14px!important;font-size:13px!important}#tools#tools>select{flex:0 0 150px!important;font-size:13px!important}}
+</style>
+</head><body>
+<div id="app">
+<header class="glass"><div class="brand"><div><h1>Meridian Factory Twin</h1><small>EV plant · Line 1 · simulated data</small></div></div>
+<div class="kpi"><small>Line</small><b id="kLine">Running</b></div>
+<div class="kpi"><small>OEE</small><b id="kOee">–</b></div>
+<div class="kpi mid"><small>Vehicles today</small><b id="kUnits">–</b></div>
+<div class="kpi opt"><small>Power</small><b id="kPower">–</b></div>
+<div class="kpi mid"><small>Sensors online</small><b id="kSensors">–</b></div>
+<div class="kpi opt"><small>Local time</small><b id="clock">–</b></div>
+<button class="btn" id="btnTheme" hidden>Theme</button><button class="btn home" id="btnHome" aria-label="Back to Arctic home">Home</button></header>
+<div id="work">
+<section id="viewcol">
+<div id="main">
+<div id="stage"></div>
+<div id="labels"><button class="pin" id="pin" hidden><b></b><span></span></button></div>
+<div id="banner" class="banner glass" hidden role="alert"><div class="t"><div><h3 id="bTitle"></h3><p id="bSub"></p></div><button id="bClose" aria-label="Dismiss alert" style="font-size:18px;align-self:start">×</button></div><div id="bBar" hidden><i></i></div><div class="row"><button class="btn primary" id="bTwin" hidden>Rewind in causal twin</button><button class="btn danger" id="bReplace" hidden>Send technician to replace</button></div></div>
+<section id="twin" class="glass" hidden aria-label="Causal twin">
+<div class="th"><div><h2 id="tTitle"></h2><small id="tWhen"></small></div><button class="btn primary" id="tClose">Back to live</button></div>
+<div class="tb"><p id="tCaption"></p>
+<div class="controls"><button class="btn" id="tRoot">Rewind to root cause</button><button class="btn" id="tPlay">Play</button><button class="btn" id="tSpeed">1×</button><button class="btn" id="tFailAt">Jump to failure</button><span class="mono" id="tNow"></span></div>
+<div class="track"><input type="range" id="tScrub" aria-label="Replay time"><div id="tMarks"></div></div>
+<div><canvas id="tChart" width="1200" height="156"></canvas><div class="key"><span><i style="background:#ff3d57"></i>Failing sensor confidence</span><span><i style="background:var(--ink)"></i>Fused health</span><span><i style="background:#12b8a0"></i>Peer sensor</span><span id="tReading"></span></div></div>
+<div class="cols"><div><h3>What happened</h3><ol id="tEvents"></ol></div><div><h3>Why: causal chain</h3><ol id="tChain"></ol><h3>Contributing factors (model estimate)</h3><div id="tFactors"></div><p class="note"><b>Root cause:</b> <span id="tCause"></span></p></div><div><h3>What to do</h3><ol id="tFix"></ol><h3>Prevent a repeat</h3><p class="note" id="tPrevent"></p><h3>Impact</h3><p class="note" id="tImpact"></p></div></div></div></section>
+<div id="failDlg" hidden><div class="dlg glass" role="dialog" aria-label="Run a fail test"><h2>Run a fail test</h2><label>Asset<select id="fAsset"></select></label><label>Sensor<select id="fSensor"></select></label>
+<fieldset><label><input type="radio" name="mode" value="soft" checked><span>Recoverable fault<small>Sensor drops out, restarts, recalibrates and comes back. About 30 s.</small></span></label><label><input type="radio" name="mode" value="hard"><span>Hardware failure<small>Restarts fail. The sensor is pinned for replacement. About 25 s.</small></span></label></fieldset>
+<p id="fNote" role="status"></p><div class="row"><button class="btn danger" id="fRun">Inject fault</button><button class="btn" id="fRandom">Pick at random</button><button class="btn" id="fCancel">Cancel</button></div></div></div>
+<div id="replayBadge">Replaying the past · live plant keeps running</div>
+<div id="tip" hidden></div>
+<div id="toast" hidden role="status"></div>
+</div>
+<nav id="tools" aria-label="View controls" style="--n:5"><button id="btnLeft" hidden aria-hidden="true"></button><button class="btn" id="btnSensors" aria-pressed="true">Sensors</button><select id="zoneSel" aria-label="Go to area"></select><button class="btn danger" id="btnFail">Run failure</button><button class="btn danger" id="btnRandFail">Random failures</button><button class="btn" id="btnAutoRep">Report</button><button class="btn" id="btnTour" aria-pressed="false">Tour</button><button class="btn" id="btnOverview">Full view</button></nav>
+</section>
+<aside id="side" data-tab="report" aria-label="Report panel">
+<div class="stabs" role="tablist" aria-label="Panels"><button role="tab" data-side="report" aria-selected="true">Live report</button><button role="tab" data-side="diag" aria-selected="false">Diagnostic</button></div>
+<aside id="left" class="glass" aria-label="Live diagnostics">
+<div class="ph"><h2><span class="live"></span>Live diagnostics</h2><p><span id="kTotal"></span> sensors on <span id="kAssets"></span> assets · scanning <span class="mono" id="scanName"></span></p></div>
+<div class="counts"><div class="s-ok"><b id="cOk">0</b>Nominal</div><div class="s-warn"><b id="cWarn">0</b>Degrading</div><div class="s-restart"><b id="cWork">0</b>Recovering</div><div class="s-fail"><b id="cFail">0</b>Failed</div></div>
+<div id="types"></div>
+<div class="tabs" role="tablist"><button role="tab" data-tab="feed" aria-selected="true">Live feed</button><button role="tab" data-tab="assetList" aria-selected="false">Assets</button><button role="tab" data-tab="history" aria-selected="false">Incidents</button></div>
+<ul id="feed" class="scroll"></ul><div id="assetList" class="scroll" hidden></div><div id="history" class="scroll" hidden></div>
+</aside>
+<aside id="inspector" class="glass" hidden aria-label="Asset inspector">
+<div class="ih"><small id="insId"></small><button class="x" id="btnCloseIns" aria-label="Close inspector">×</button><h2 id="insName"></h2><span><span class="chip" id="insState"></span></span></div>
+<div class="scroll"><div class="ib"><div class="fusion"><div class="top"><h3>Sensor fusion health</h3><b id="fuseVal"></b></div><small id="fuseVote"></small><canvas id="fuseChart" width="600" height="156"></canvas><div class="key" id="fuseKey"></div></div>
+<div id="sensorList"></div><div id="detail"></div>
+<div class="row"><button class="btn" id="btnSelfTest">Calibrate sensor</button><button class="btn" id="btnReport">Diagnostic report</button><button class="btn danger" id="btnFailThis">Fail this sensor</button></div>
+<div id="reportBox" hidden><pre id="reportText"></pre><button class="btn" id="btnCopy">Copy report</button></div></div></div>
+</aside>
+<div id="diagEmpty"><b>Nothing selected</b><p>Click a machine or sensor in the 3D view to open its diagnostic here.</p><button class="btn" id="diagBrowse">Browse assets</button></div>
+</aside>
+</div>
+</div>
+
+<script>(function(){
+var LOW=!!window.__ARCTIC_LOW||/low/.test(location.hash);window.__LOW=LOW;
+var BASES=['https://cdn.jsdelivr.net/npm/three@0.147.0/','https://unpkg.com/three@0.147.0/','https://fastly.jsdelivr.net/npm/three@0.147.0/'];
+var FILES=["build/three.min.js", "examples/js/controls/OrbitControls.js", "examples/js/environments/RoomEnvironment.js", "examples/js/utils/BufferGeometryUtils.js"];
+function again(low){try{if(window.parent!==window){parent.postMessage({arctic:'reload',app:'3',low:!!low},'*');return}}catch(e){}if(low)location.hash='#low';location.reload()}
+function fail(msg,offerLow){
+  if(window.__failed)return;window.__failed=1;
+  var o=document.getElementById('loading');if(o)o.style.display='none';
+  var b=document.createElement('div');b.id='errbox';
+  b.innerHTML='<div><b>Arctic</b><p></p><div class="r"><button class="p" id="eRe">Try again</button>'+(offerLow?'<button id="eLow">Low detail mode</button>':'')+'</div></div>';
+  b.querySelector('p').textContent=msg;document.body.appendChild(b);
+  document.getElementById('eRe').onclick=function(){again(false)};
+  var l=document.getElementById('eLow');if(l)l.onclick=function(){again(true)};
+}
+window.__arcticFail=fail;
+window.__setSide=function(t){var s=document.getElementById('side');if(!s)return;s.dataset.tab=t;[].forEach.call(s.querySelectorAll('.stabs button'),function(b){b.setAttribute('aria-selected',String(b.dataset.side===t))})};
+function ready(f){document.readyState==='loading'?document.addEventListener('DOMContentLoaded',f):f()}
+ready(function(){
+  var s=document.getElementById('side');
+  if(s)s.querySelector('.stabs').addEventListener('click',function(e){var b=e.target.closest('button');if(b)window.__setSide(b.dataset.side)});
+  var hm=document.getElementById('btnHome');if(hm)hm.onclick=function(){try{parent.postMessage({arctic:'home'},'*')}catch(e){}};
+  var br=document.getElementById('diagBrowse');if(br)br.onclick=function(){window.__setSide('report');var t=document.querySelector('[data-tab="assetList"]');if(t)t.click()};
+  var fs=document.getElementById('btnFs');if(fs)fs.onclick=function(){try{if(document.fullscreenElement)document.exitFullscreen();else document.documentElement.requestFullscreen()}catch(e){}};
+});
+var tried=0;
+function load(bi){
+  if(bi>=BASES.length){fail('The 3D engine could not be downloaded. Check your connection and try again.');return}
+  var n=0,dead=false,els=[];
+  function giveUp(){if(dead)return;dead=true;els.forEach(function(e){e.remove()});load(bi+1)}
+  FILES.forEach(function(f){var s=document.createElement('script');s.src=BASES[bi]+f;s.async=false;
+    s.onload=function(){if(!dead&&++n===FILES.length){clearTimeout(tm);ready(start)}};s.onerror=giveUp;els.push(s);document.head.appendChild(s)});
+  var tm=setTimeout(function(){if(n<FILES.length)giveUp()},15000);
+}
+function start(){
+  /* let the loading screen paint before the heavy scene build blocks the thread */
+  requestAnimationFrame(function(){setTimeout(function(){window.__main()},40)});
+  /* watchdog: only counts time the tab is actually visible */
+  var waited=0,iv=setInterval(function(){if(window.__frames){clearInterval(iv);return}if(!document.hidden&&(waited+=1)>30){clearInterval(iv);fail('The 3D view did not start in time. Your device may be low on graphics memory.',true)}},1000);
+}
+load(0);
+})();
+</script>
+<script>window.__main=function(){try{
+(function(){
+'use strict';
+/* ============ WORLD: renderer, materials, factory geometry ============ */
+const V3 = (x, y, z) => new THREE.Vector3(x, y, z);
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const lerp = (a, b, t) => a + (b - a) * t;
+const smooth = t => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
+const hash = n => { const s = Math.sin(n * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); };
+const vnoise = (x, seed) => { const i = Math.floor(x), f = smooth(x - i); return lerp(hash(i + seed * 57.3), hash(i + 1 + seed * 57.3), f) * 2 - 1; };
+
+const stage = document.getElementById('stage');
+const SMALL = Math.min(innerWidth, innerHeight) < 700;
+const LOW = !!window.__LOW;
+const renderer = new THREE.WebGLRenderer({ antialias: !LOW, powerPreference: 'high-performance' });
+renderer.setPixelRatio(LOW ? .85 : Math.min(devicePixelRatio, SMALL ? 1.5 : 1.75));
+renderer.outputEncoding = THREE.sRGBEncoding;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.shadowMap.enabled = !LOW;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+stage.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(24, 1, 1, 900);
+const controls = new THREE.OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true; controls.dampingFactor = 0.08;
+controls.minDistance = 22; controls.maxDistance = 420;
+controls.maxPolarAngle = Math.PI * 0.44;
+controls.screenSpacePanning = false;
+
+const pmrem = new THREE.PMREMGenerator(renderer);
+scene.environment = pmrem.fromScene(new THREE.RoomEnvironment(), 0.04).texture;
+
+const hemi = new THREE.HemisphereLight(0xffffff, 0x8c9bb5, 0.4); scene.add(hemi);
+const sun = new THREE.DirectionalLight(0xffffff, 1.2);
+sun.position.set(-45, 90, 40);
+sun.castShadow = true;
+sun.shadow.mapSize.set(SMALL ? 2048 : 4096, SMALL ? 2048 : 4096);
+Object.assign(sun.shadow.camera, { left: -95, right: 95, top: 75, bottom: -75, near: 20, far: 220 });
+sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.05; sun.shadow.radius = 3;
+scene.add(sun);
+const fill = new THREE.DirectionalLight(0x9fb8ff, 0.25); fill.position.set(60, 40, -30); scene.add(fill);
+
+/* ---------- palette: [day, night] ---------- */
+const PAL = {
+  bg: [0xe9eef6, 0x080b12], floor: [0xbac3d1, 0x0e121b], slab: [0xa3aec0, 0x080b11], road: [0x8b96a8, 0x07090e],
+  white: [0xf4f6fa, 0x626d84], shell: [0xd3dae6, 0x3d465a], mid: [0x8d98ab, 0x2b3242], dark: [0x434b5a, 0x1c212d],
+  black: [0x20242c, 0x0e1016], steel: [0xb8c0cc, 0x7b8599], blue: [0x1f56d8, 0x2a62e8], yellow: [0xffb400, 0xf2a900],
+  safety: [0xf5c400, 0xb98f00], orange: [0xff6a1f, 0xe85c16], red: [0xd63b3b, 0xc23434], skin: [0xc99373, 0x8a6552],
+  vest: [0xff7a18, 0xe86c10], lime: [0xc6e63c, 0x9fba2c]
+};
+const MATS = {};
+const PROPS = { floor: [0.92, 0], slab: [0.9, 0], road: [0.95, 0], white: [0.42, 0.08], shell: [0.5, 0.12], mid: [0.5, 0.35], dark: [0.45, 0.45], black: [0.6, 0.2], steel: [0.28, 0.85], blue: [0.35, 0.3], yellow: [0.34, 0.2], safety: [0.6, 0], orange: [0.4, 0.15], red: [0.45, 0.1] };
+function mat(name) {
+  if (!MATS[name]) {
+    const p = PROPS[name] || [0.6, 0.05];
+    MATS[name] = new THREE.MeshStandardMaterial({ color: PAL[name][0], roughness: p[0], metalness: p[1], envMapIntensity: 0.55 });
+  }
+  return MATS[name];
+}
+const glass = new THREE.MeshStandardMaterial({ color: 0x9fc4ff, roughness: 0.08, metalness: 0.2, transparent: true, opacity: 0.17, depthWrite: false, side: THREE.DoubleSide });
+const glow = new THREE.MeshBasicMaterial({ color: 0x2f7bff, toneMapped: false });
+const glowWarm = new THREE.MeshBasicMaterial({ color: 0xffa63d, toneMapped: false });
+const glowGreen = new THREE.MeshBasicMaterial({ color: 0x1fd8a4, toneMapped: false });
+const lampMat = new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false });
+
+/* ---------- primitive helpers ---------- */
+const staticRoot = new THREE.Group();
+const dyn = new THREE.Group(); scene.add(dyn);
+const geoCache = {};
+function rbGeo(w, h, d, r) {
+  const k = [w, h, d, r].join();
+  if (geoCache[k]) return geoCache[k];
+  r = Math.min(r, w / 2 - 0.001, h / 2 - 0.001, d / 2 - 0.001);
+  if (r < 0.012) return geoCache[k] = new THREE.BoxGeometry(w, h, d);
+  const s = new THREE.Shape(), x = w / 2 - r, y = h / 2 - r;
+  s.absarc(x, y, r, 0, Math.PI / 2); s.absarc(-x, y, r, Math.PI / 2, Math.PI);
+  s.absarc(-x, -y, r, Math.PI, Math.PI * 1.5); s.absarc(x, -y, r, Math.PI * 1.5, Math.PI * 2);
+  const g = new THREE.ExtrudeGeometry(s, { depth: d - 2 * r, bevelEnabled: true, bevelThickness: r, bevelSize: r * 0.6, bevelOffset: -r * 0.6, bevelSegments: 2, curveSegments: 3 });
+  g.translate(0, 0, -(d - 2 * r) / 2);
+  return geoCache[k] = g;
+}
+function mesh(geo, m, parent, x = 0, y = 0, z = 0) {
+  const o = new THREE.Mesh(geo, typeof m === 'string' ? mat(m) : m);
+  o.position.set(x, y, z);
+  const solid = !o.material.transparent && !o.material.isMeshBasicMaterial;
+  o.castShadow = solid; o.receiveShadow = solid;
+  parent.add(o); return o;
+}
+/* box whose y is its BOTTOM */
+const box = (p, m, w, h, d, x, y, z, r = 0.08) => mesh(rbGeo(w, h, d, r), m, p, x, y + h / 2, z);
+function cyl(p, m, rt, rb, h, x, y, z, seg = 20) {
+  const k = 'c' + [rt, rb, h, seg].join();
+  const g = geoCache[k] || (geoCache[k] = new THREE.CylinderGeometry(rt, rb, h, seg));
+  return mesh(g, m, p, x, y + h / 2, z);
+}
+function sph(p, m, r, x, y, z, half) {
+  return mesh(new THREE.SphereGeometry(r, 20, half ? 10 : 14, 0, Math.PI * 2, 0, half ? Math.PI / 2 : Math.PI), m, p, x, y, z);
+}
+function tube(p, m, pts, r) {
+  const path = new THREE.CurvePath();
+  for (let i = 1; i < pts.length; i++) path.add(new THREE.LineCurve3(V3(...pts[i - 1]), V3(...pts[i])));
+  mesh(new THREE.TubeGeometry(path, pts.length * 12, r, 8, false), m, p);
+  pts.slice(1, -1).forEach(q => sph(p, m, r * 1.25, ...q));
+}
+function grp(parent, x = 0, y = 0, z = 0) { const g = new THREE.Group(); g.position.set(x, y, z); parent.add(g); return g; }
+
+/* ---------- soft contact shadows ---------- */
+const aoTex = (() => {
+  const c = document.createElement('canvas'); c.width = c.height = 128;
+  const g = c.getContext('2d'); g.filter = 'blur(12px)'; g.fillStyle = 'rgba(0,0,0,1)'; g.fillRect(26, 26, 76, 76);
+  return new THREE.CanvasTexture(c);
+})();
+const aoMat = new THREE.MeshBasicMaterial({ map: aoTex, transparent: true, opacity: 0.26, depthWrite: false });
+function ao(x, z, w, d) {
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(w * 1.65, d * 1.65), aoMat);
+  m.rotation.x = -Math.PI / 2; m.position.set(x, 0.02, z); scene.add(m);
+}
+
+/* ---------- ground, markings, building shell ---------- */
+box(staticRoot, 'slab', 164, 2.4, 108, 2, -2.45, 0, 0.8);
+box(staticRoot, 'floor', 162, 0.06, 106, 2, -0.06, 0, 0.02);
+function line(x1, z1, x2, z2, w = 0.28, m = 'safety') {
+  const dx = x2 - x1, dz = z2 - z1, L = Math.hypot(dx, dz);
+  const o = box(staticRoot, m, L, 0.012, w, (x1 + x2) / 2, 0.004, (z1 + z2) / 2, 0);
+  o.rotation.y = -Math.atan2(dz, dx);
+}
+function zoneRect(x1, z1, x2, z2, m = 'safety') { line(x1, z1, x2, z1, .25, m); line(x2, z1, x2, z2, .25, m); line(x2, z2, x1, z2, .25, m); line(x1, z2, x1, z1, .25, m); }
+zoneRect(-66, -38, -12, -18); zoneRect(-6, -34, 28, -18.5); zoneRect(-66, -13, -28, -2); zoneRect(-8, -16.5, 44, -7);
+zoneRect(-34, -3.5, 59, 7.5); zoneRect(-12, 17, 4, 33); zoneRect(-66, 18, -40, 42, 'blue');
+box(staticRoot, 'road', 132, 0.014, 4.6, -2, 0.002, 11.2, 0);
+for (let x = -64; x < 62; x += 4) line(x, 11.2, x + 2, 11.2, 0.16, 'white');
+box(staticRoot, 'road', 14, 0.016, 100, 74.5, 0.003, 0, 0);
+for (let z = -47; z < 48; z += 5) line(74.5, z, 74.5, z + 2.5, 0.2, 'white');
+/* grid joints */
+for (let x = -72; x <= 64; x += 8) line(x, -50, x, 50, 0.04, 'slab');
+for (let z = -48; z <= 48; z += 8) line(-78, z, 66, z, 0.04, 'slab');
+
+/* back and left walls with columns, windows, roof trusses stubs */
+(function walls() {
+  const s = staticRoot;
+  box(s, 'shell', 144, 2.2, 0.8, -7, 0, -48, 0.1);
+  box(s, 'shell', 0.8, 2.2, 96, -77, 0, 0, 0.1);
+  for (let x = -76; x <= 64; x += 10) { box(s, 'white', 0.8, 9, 0.8, x, 0, -48, .1); box(s, 'blue', 0.86, .35, .86, x, 7.6, -48, .04); }
+  for (let z = -38; z <= 46; z += 10) { box(s, 'white', 0.8, 5, 0.8, -77, 0, z, .1); box(s, 'blue', .86, .3, .86, -77, 4, z, .04); }
+  box(s, 'white', 141, .45, .45, -6, 8.4, -48, .06);
+  for (let x = -71; x <= 59; x += 10) mesh(new THREE.PlaneGeometry(9.1, 5.4), glass, s, x, 5, -48);
+  tube(s, mat('steel'), [[-76, 6.4, -47], [62, 6.4, -47]], .22);
+  tube(s, mat('blue'), [[-76, 5.6, -47], [62, 5.6, -47]], .16);
+})();
+
+/* ---------- fences ---------- */
+function fence(pts, h = 2.1) {
+  for (let i = 1; i < pts.length; i++) {
+    const [x1, z1] = pts[i - 1], [x2, z2] = pts[i], L = Math.hypot(x2 - x1, z2 - z1), n = Math.max(1, Math.round(L / 2.6));
+    const a = -Math.atan2(z2 - z1, x2 - x1);
+    for (let k = 0; k <= n; k++) box(staticRoot, 'blue', .14, h + .1, .14, lerp(x1, x2, k / n), 0, lerp(z1, z2, k / n), 0);
+    [h, h * .55, .25].forEach(y => { const r = box(staticRoot, 'mid', L, .05, .05, (x1 + x2) / 2, y, (z1 + z2) / 2, 0); r.rotation.y = a; });
+    const p = mesh(new THREE.PlaneGeometry(L, h - .25), glass, staticRoot, (x1 + x2) / 2, h / 2 + .12, (z1 + z2) / 2); p.rotation.y = a;
+  }
+}
+fence([[-6, -33.6], [28, -33.6], [28, -29]]); fence([[-6, -33.6], [-6, -29]]);
+fence([[-6, -19], [10, -19]]); fence([[14, -19], [28, -19], [28, -22.8]]);
+fence([[-66, -38], [-12, -38]]); fence([[-12, 17], [-12, 33], [4, 33]]);
+fence([[-66, 18], [-40, 18], [-40, 42]], 1.4);
+
+/* ---------- asset registry ---------- */
+const ASSETS = [], ASSET = {}, ANIM = [];
+const hitRoot = new THREE.Group(); scene.add(hitRoot);
+const hitMat = new THREE.MeshBasicMaterial({ visible: false });
+/* sensors: [typeKey, dx, dy, dz] relative to asset origin */
+function asset(id, name, zone, x, z, size, sensors, extra = {}) {
+  const [w, h, d] = size;
+  const a = Object.assign({ id, name, zone, pos: V3(x, 0, z), size, sensorsDef: sensors, critical: true }, extra);
+  a.hit = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), hitMat);
+  a.hit.position.set(x, h / 2, z); a.hit.userData.asset = a; hitRoot.add(a.hit);
+  ASSETS.push(a); ASSET[id] = a; return a;
+}
+/* assets animate on a local clock that freezes while the asset is halted */
+const HALTS = {};
+function localT(id, t) {
+  const list = HALTS[id]; if (!list) return t;
+  /* union of halt spans, so overlapping faults are not counted twice */
+  let paused = 0, reach = -1e9;
+  for (const [s, e] of [...list].sort((a, b) => a[0] - b[0])) {
+    const from = Math.max(s, reach), to = Math.min(t, e);
+    if (to > from) paused += to - from;
+    reach = Math.max(reach, e);
+  }
+  return t - paused;
+}
+const anim = (id, fn) => ANIM.push({ id, fn });
+
+/* ---------- industrial 6-axis robot ---------- */
+function robot(parent, x, y, z, color = 'yellow', tool = 'weld', s = 1) {
+  const base = grp(parent, x, y, z); s *= 1.5; base.scale.setScalar(s);
+  cyl(base, 'black', .95, 1.05, .25, 0, 0, 0); cyl(base, 'dark', .72, .85, .45, 0, .25, 0);
+  const yaw = grp(base, 0, .7, 0);
+  cyl(yaw, color, .62, .7, .5, 0, 0, 0); box(yaw, color, .95, .75, .8, .1, .2, 0, .18);
+  box(yaw, 'black', .5, .55, .55, -.55, .35, 0, .12);
+  const sh = grp(yaw, 0, .85, 0); const L1 = 2.5, L2 = 2.4;
+  const hub = (p, r, w) => { const c = cyl(p, 'black', r, r, w, 0, -w / 2, 0); c.rotation.x = Math.PI / 2; c.position.set(0, 0, 0); const k = cyl(p, 'steel', r * .45, r * .45, w + .08, 0, 0, 0); k.rotation.x = Math.PI / 2; k.position.set(0, 0, 0); };
+  hub(sh, .46, 1.02);
+  box(sh, color, L1, .52, .46, L1 / 2, -.26, .2, .2);
+  box(sh, 'black', L1 * .6, .1, .1, L1 / 2, .28, .42, .04);
+  const el = grp(sh, L1, 0, 0); hub(el, .38, .9);
+  box(el, color, .9, .66, .6, .15, -.28, -.02, .2);
+  box(el, color, L2 - .4, .38, .38, L2 / 2 + .2, -.19, 0, .15);
+  box(el, 'black', .5, .4, .4, -.45, -.1, 0, .1);
+  const wr = grp(el, L2, 0, 0); hub(wr, .24, .52);
+  box(wr, color, .45, .32, .32, .22, -.16, 0, .1);
+  const fl = grp(wr, .5, 0, 0);
+  const tc = cyl(fl, 'black', .2, .2, .14, 0, 0, 0); tc.rotation.z = Math.PI / 2; tc.position.set(0, 0, 0);
+  if (tool === 'weld') { box(fl, 'steel', .6, .1, .1, .3, .1, 0, .03); box(fl, 'steel', .6, .1, .1, .3, -.2, 0, .03); box(fl, 'orange', .12, .12, .12, .6, -.06, 0, .03); }
+  else { box(fl, 'dark', .12, .62, .62, .14, -.31, 0, .04); [[-.2, -.2], [-.2, .2], [.2, -.2], [.2, .2]].forEach(([a, b]) => { const c = cyl(fl, 'black', .09, .11, .16, 0, 0, 0, 10); c.rotation.z = Math.PI / 2; c.position.set(.27, a, b); }); }
+  const TOOL = .5 + .55;
+  const origin = V3(), tmp = V3();
+  /* point the tool tip at a world target, tool vertical */
+  function reach(target) {
+    base.getWorldPosition(origin);
+    tmp.copy(target).sub(origin).divideScalar(s);
+    yaw.rotation.y = Math.atan2(-tmp.z, tmp.x);
+    let r = Math.hypot(tmp.x, tmp.z), h = tmp.y + TOOL - 1.55;
+    const d = clamp(Math.hypot(r, h), .8, L1 + L2 - .02);
+    const a = Math.atan2(h, r), b = Math.acos(clamp((L1 * L1 + d * d - L2 * L2) / (2 * L1 * d), -1, 1));
+    const c = Math.acos(clamp((L1 * L1 + L2 * L2 - d * d) / (2 * L1 * L2), -1, 1));
+    sh.rotation.z = a + b; el.rotation.z = -(Math.PI - c);
+    wr.rotation.z = -Math.PI / 2 - (sh.rotation.z + el.rotation.z);
+  }
+  return { reach, base };
+}
+/* move through waypoints, easing between each */
+function path(points, u) {
+  const n = points.length, f = ((u % 1) + 1) % 1 * n, i = Math.floor(f), k = smooth((f - i) * 1.5 - .25);
+  return V3().lerpVectors(points[i], points[(i + 1) % n], k);
+}
+
+/* ---------- car body ---------- */
+function extrudeProfile(pts, width, bevel) {
+  const s = new THREE.Shape(); s.moveTo(...pts[0]); pts.slice(1).forEach(p => p.length === 4 ? s.quadraticCurveTo(...p) : s.lineTo(...p));
+  const g = new THREE.ExtrudeGeometry(s, { depth: width - 2 * bevel, bevelEnabled: true, bevelThickness: bevel, bevelSize: bevel, bevelOffset: -bevel, bevelSegments: 3, curveSegments: 8 });
+  g.translate(0, 0, -(width - 2 * bevel) / 2); return g;
+}
+const carBodyGeo = extrudeProfile([[-2.2, .35], [2.2, .35], [2.3, .6, 2.28, .82], [2.0, 1.06, 1.15, 1.12], [.35, 1.66, -.35, 1.68], [-1.35, 1.68, -1.9, 1.18], [-2.25, 1.1, -2.28, .8], [-2.3, .45, -2.2, .35]], 2.05, .22);
+const carGlassGeo = extrudeProfile([[-1.6, 1.17], [.95, 1.15], [.3, 1.55, -.3, 1.57], [-1.15, 1.56, -1.6, 1.17]], 2.1, .05);
+const glassDark = new THREE.MeshStandardMaterial({ color: 0x17233a, roughness: .08, metalness: .8 });
+const CAR_COLORS = [0x1f56d8, 0xe9edf3, 0x39404c, 0xc8322f, 0x2a9d8f];
+function makeCar(parent) {
+  const g = grp(parent);
+  const paint = new THREE.MeshStandardMaterial({ color: 0xb8c0cc, roughness: .3, metalness: .7 });
+  const body = mesh(carBodyGeo, paint, g);
+  const win = mesh(carGlassGeo, glassDark, g);
+  const wheels = grp(g);
+  [[-1.4, .98], [1.4, .98], [-1.4, -.98], [1.4, -.98]].forEach(([x, z]) => {
+    const w = cyl(wheels, 'black', .42, .42, .3, 0, 0, 0, 18); w.rotation.x = Math.PI / 2; w.position.set(x, .42, z);
+    const h = cyl(wheels, 'steel', .22, .22, .32, 0, 0, 0, 10); h.rotation.x = Math.PI / 2; h.position.set(x, .42, z);
+  });
+  return { g, paint, body, win, wheels };
+}
+
+/* ---------- main body/assembly line ---------- */
+const LINE_PTS = [];
+(function () {
+  const add = (x, z) => LINE_PTS.push(V3(x, 0, z));
+  const arc = (cx, cz, r, a0, a1) => { for (let i = 1; i <= 12; i++) { const a = lerp(a0, a1, i / 12); add(cx + r * Math.cos(a), cz + r * Math.sin(a)); } };
+  add(-8, -26); add(56, -26); arc(56, -20, 6, -Math.PI / 2, 0); add(62, -4); arc(56, -4, 6, 0, Math.PI / 2); add(-30, 2);
+})();
+const LINE_LEN = [0];
+for (let i = 1; i < LINE_PTS.length; i++) LINE_LEN.push(LINE_LEN[i - 1] + LINE_PTS[i].distanceTo(LINE_PTS[i - 1]));
+const LINE_L = LINE_LEN[LINE_LEN.length - 1];
+function lineAt(s, out) {
+  s = clamp(s, 0, LINE_L - .001); let i = 1; while (LINE_LEN[i] < s) i++;
+  const a = LINE_PTS[i - 1], b = LINE_PTS[i], k = (s - LINE_LEN[i - 1]) / (LINE_LEN[i] - LINE_LEN[i - 1]);
+  out.pos.lerpVectors(a, b, k); out.yaw = Math.atan2(-(b.z - a.z), b.x - a.x); return out;
+}
+const TAKT = 8, SLOTS = 20, PITCH = LINE_L / SLOTS;
+const lineProgress = t => { const n = Math.floor(t / TAKT), f = t / TAKT - n; return (n + smooth((f - .6) / .4)) * PITCH; };
+const dwell = t => { const f = ((t / TAKT) % 1 + 1) % 1; return f < .6 ? f / .6 : -1; };
+
+(function conveyor() {
+  const tmp = { pos: V3(), yaw: 0 };
+  for (let i = 1; i < LINE_PTS.length; i++) {
+    const a = LINE_PTS[i - 1], b = LINE_PTS[i], L = a.distanceTo(b), yaw = Math.atan2(-(b.z - a.z), b.x - a.x);
+    const g = grp(staticRoot, (a.x + b.x) / 2, 0, (a.z + b.z) / 2); g.rotation.y = yaw;
+    [-1.85, 1.85].forEach(z => box(g, 'mid', L + .06, .28, .22, 0, .42, z, .04));
+    box(g, 'black', L + .06, .06, 3.5, 0, .46, 0, 0);
+    box(g, 'safety', L + .06, .06, .1, 0, .7, 1.85, 0);
+  }
+  for (let s = .3; s < LINE_L; s += .62) { lineAt(s, tmp); const r = box(staticRoot, 'steel', .2, .14, 3.45, tmp.pos.x, .52, tmp.pos.z, 0); r.rotation.y = tmp.yaw; }
+  for (let s = 1; s < LINE_L; s += 4) { lineAt(s, tmp); const g = grp(staticRoot, tmp.pos.x, 0, tmp.pos.z); g.rotation.y = tmp.yaw; [-1.7, 1.7].forEach(z => box(g, 'dark', .22, .44, .22, 0, 0, z, 0)); }
+  ao(24, -26, 66, 3); ao(14, 2, 88, 3); ao(62, -12, 3, 16);
+})();
+
+const cars = [];
+for (let i = 0; i < SLOTS; i++) cars.push(makeCar(dyn));
+anim('CNV-BODY', t => {
+  const p = lineProgress(t), tmp = { pos: V3(), yaw: 0 };
+  cars.forEach((c, i) => {
+    const raw = i * PITCH + p, s = raw % LINE_L, cycle = Math.floor(raw / LINE_L);
+    lineAt(s, tmp);
+    c.g.position.set(tmp.pos.x, .45, tmp.pos.z); c.g.rotation.y = tmp.yaw;
+    c.g.scale.setScalar(clamp(Math.min(s / 3, (LINE_L - s) / 3), .001, 1) * 1.38);
+    const col = CAR_COLORS[((i * 7 - cycle) % 5 + 5) % 5];
+    if (s > 52) { c.paint.color.setHex(col); c.paint.metalness = .45; c.paint.roughness = .22; }
+    else { c.paint.color.setHex(0xaeb8c6); c.paint.metalness = .8; c.paint.roughness = .38; }
+    c.win.visible = s > 108; c.wheels.visible = s > 130;
+    c.body.position.y = 0;
+  });
+});
+
+/* ---------- welding sparks ---------- */
+const dotTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'); const r = g.createRadialGradient(32, 32, 0, 32, 32, 32); r.addColorStop(0, '#fff'); r.addColorStop(.35, 'rgba(255,255,255,.75)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })();
+function sparks() {
+  const N = 40, g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(N * 3), 3));
+  const p = new THREE.Points(g, new THREE.PointsMaterial({ size: .38, map: dotTex, color: 0xffa51f, transparent: true, depthWrite: false, toneMapped: false }));
+  p.frustumCulled = false; dyn.add(p);
+  const flash = new THREE.Sprite(new THREE.SpriteMaterial({ map: dotTex, color: 0xbfe0ff, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); dyn.add(flash);
+  return (at, t, on) => {
+    p.visible = flash.visible = on; if (!on) return;
+    const a = g.attributes.position.array;
+    for (let i = 0; i < N; i++) {
+      const k = (t * 2.4 + hash(i)) % 1, an = hash(i + 9) * 6.283, sp = .5 + hash(i + 3) * 1.8;
+      a[i * 3] = at.x + Math.cos(an) * sp * k; a[i * 3 + 1] = at.y + (1.6 * k - 3.4 * k * k) * (.5 + hash(i + 5)); a[i * 3 + 2] = at.z + Math.sin(an) * sp * k;
+    }
+    g.attributes.position.needsUpdate = true;
+    flash.position.copy(at); flash.scale.setScalar(.7 + hash(Math.floor(t * 30)) * 1.1);
+  };
+}
+
+/* ---------- body weld cell: 6 robots ---------- */
+[[1.15, -30.4], [10.3, -30.4], [19.45, -30.4], [1.15, -21.6], [10.3, -21.6], [19.45, -21.6]].forEach(([x, z], i) => {
+  const id = 'WR-0' + (i + 1), dir = z < -26 ? 1 : -1;
+  box(staticRoot, 'dark', 2.5, .35, 2.5, x, 0, z, .08); ao(x, z, 2.6, 2.6);
+  box(staticRoot, 'shell', 1.2, 1.5, .8, x + 3.2, 0, z - dir * 1.6); box(staticRoot, 'black', .8, .4, .05, x + 3.2, .8, z - dir * 1.6 + dir * .42, .02);
+  const r = robot(dyn, x, .35, z, 'yellow', 'weld'), sp = sparks();
+  const pts = [V3(x - 1.5, 1.7, z + dir * 3.3), V3(x - .4, 2.2, z + dir * 3.8), V3(x + .8, 2.15, z + dir * 3.8), V3(x + 1.7, 1.55, z + dir * 3.3)];
+  const home = V3(x, 3.6, z + dir * 1.7);
+  anim(id, t => {
+    const d = dwell(localT('CNV-BODY', t)); let target, on = false;
+    if (d < 0) target = home;
+    else {
+      const u = (d + (i % 3) * .13) % 1;
+      target = d < .12 ? V3().lerpVectors(home, path(pts, u), smooth(d / .12)) : d > .88 ? V3().lerpVectors(path(pts, u), home, smooth((d - .88) / .12)) : path(pts, u);
+      const f = (u * 4) % 1; on = d > .14 && d < .86 && (f < .22 || f > .84);
+    }
+    r.reach(target); sp(target, t, on && !HALTS_ACTIVE(id, t));
+  });
+  asset(id, 'Welding robot ' + (i + 1), 'Body shop', x, z, [3, 4.2, 3], [['vib', .55, 1.9, .3], ['thermal', -.7, 1.4, .8 * dir], ['cam', 1.3, .9, 1.3 * dir], ['torque', 0, 1.25, .75 * dir], ['lidar', -1.2, .45, 1.2 * dir]], { weldIndex: i });
+});
+function HALTS_ACTIVE(id, t) { return (HALTS[id] || []).some(([s, e]) => t > s && t < e); }
+/* overhead gantry over the weld cell */
+[-4.5, 15, 26].forEach(x => { [-33, -19.6].forEach(z => box(staticRoot, 'shell', .35, 6.6, .35, x, 0, z)); box(staticRoot, 'white', .35, .35, 13.8, x, 6.4, -26.3); });
+[-33, -19.6].forEach(z => box(staticRoot, 'white', 30.8, .3, .3, 10.75, 6.45, z));
+
+asset('CNV-BODY', 'Main line conveyor', 'Final assembly', 56, -12, [14, 1.4, 14], [['vib', 6, 1, 0], ['current', 5, 1, -6], ['encoder', 4.5, 1, 6], ['thermal', 7.4, .9, 4]]);
+
+/* ---------- paint booth ---------- */
+(function () {
+  const s = staticRoot, x0 = 30, x1 = 52, z = -26;
+  [-3.1, 3.1].forEach(dz => { box(s, 'white', x1 - x0, .7, .35, (x0 + x1) / 2, 0, z + dz); for (let x = x0; x <= x1 + .1; x += 3.667) box(s, 'white', .3, 4.2, .35, x, 0, z + dz, .06); });
+  mesh(new THREE.PlaneGeometry(x1 - x0, 3.5), glass, s, 41, 2.4, z + 3.1); mesh(new THREE.PlaneGeometry(x1 - x0, 3.5), glass, s, 41, 2.4, z - 3.1);
+  box(s, 'white', x1 - x0 + .6, .5, 6.8, 41, 4.2, z - 0, .12);
+  [33.5, 41, 48.5].forEach(x => { box(s, 'shell', 4, 1.2, 3.8, x, 4.7, z); cyl(s, 'steel', .65, .65, 2.4, x, 5.9, z - .6); cyl(s, 'blue', .75, .75, .3, x, 7.9, z - .6); });
+  box(s, 'blue', x1 - x0 + .65, .14, .06, 41, 4.4, z + 3.45, 0);
+  [-3.0, 3.0].forEach(dz => box(s, glow, x1 - x0 - 1, .08, .08, 41, 3.9, z + dz, 0));
+  ao(41, z, 22, 7);
+  const heads = [];
+  [34, 41, 48].forEach((x, i) => [-2.2, 2.2].forEach(dz => {
+    box(dyn, 'steel', .18, 3.4, .18, x, .6, z + dz * 1.15, .03);
+    const h = grp(dyn, x, 1.5, z + dz); box(h, 'orange', .5, .35, .7, 0, 0, 0);
+    const cone = new THREE.Mesh(new THREE.ConeGeometry(.7, 1.3, 16, 1, true), new THREE.MeshBasicMaterial({ color: [0x3f7dff, 0x63a4ff, 0xc9dcff][i], transparent: true, opacity: .28, depthWrite: false, side: THREE.DoubleSide }));
+    cone.rotation.x = dz > 0 ? Math.PI / 2 : -Math.PI / 2; cone.position.set(0, .18, dz > 0 ? -.9 : .9); h.add(cone);
+    heads.push({ h, cone, i });
+  }));
+  anim('PNT-01', t => { const on = !HALTS_ACTIVE('PNT-01', t), l = localT('PNT-01', t); heads.forEach(({ h, cone, i }) => { h.position.y = 1.5 + Math.sin(l * 2.2 + i) * .7; cone.visible = on; cone.scale.setScalar(.9 + .12 * Math.sin(t * 22 + i)); }); });
+  asset('PNT-01', 'Paint booth', 'Paint shop', 41, z, [22, 6, 7.2], [['gas', -9, 4.8, 3.4], ['thermal', -3, 4.8, 3.4], ['humidity', 3, 4.8, 3.4], ['cam', 9, 4.8, 3.4], ['pressure', 11, 1, 3.5]]);
+})();
+
+/* ---------- final assembly robots ---------- */
+[[43.2, -2.4, 'door'], [43.2, 6.4, 'seat'], [24.9, -2.4, 'wheel'], [6.55, 6.4, 'glass']].forEach(([x, z, kind], i) => {
+  const id = 'AR-0' + (i + 1), dir = z < 2 ? 1 : -1;
+  box(staticRoot, 'dark', 2.4, .35, 2.4, x, 0, z); ao(x, z, 2.5, 2.5);
+  box(staticRoot, 'mid', 2, .7, 1.4, x - 3.4, 0, z); for (let k = 0; k < 3; k++) box(staticRoot, ['dark', 'blue', 'dark'][k], .5, .18, .9, x - 4 + k * .6, .7, z, .05);
+  const r = robot(dyn, x, .35, z, i % 2 ? 'white' : 'orange', 'grip');
+  const part = box(dyn, 'blue', .85, .16, .75, 0, 0, 0, .05);
+  const pick = V3(x - 3.4, 1.05, z), place = V3(x, 2.35, z + dir * 3.9);
+  const pts = [V3(x - 2.4, 2.8, z), pick, V3(x - 2.4, 3.3, z + dir * .8), V3(x - .5, 3.4, z + dir * 2.6), place, V3(x - .5, 3.4, z + dir * 2.4)];
+  anim(id, t => {
+    const u = (localT(id, localT('CNV-BODY', t)) / TAKT + .12 + i * .02) % 1, p = path(pts, u), f = u * 6;
+    r.reach(p); part.visible = f > 1.5 && f < 4.5; part.position.copy(p).y -= .12;
+  });
+  asset(id, 'Assembly robot ' + (i + 1), 'Final assembly', x, z, [3, 4.2, 3], [['vib', .55, 1.9, .3], ['torque', 0, 1.25, .75 * dir], ['cam', 1.25, .9, 1.2 * dir], ['prox', -1.2, .45, 1.2 * dir]]);
+});
+
+/* ---------- QA vision tunnel ---------- */
+(function () {
+  const x = -11.7, z = 2, s = staticRoot;
+  [-1.6, 1.6].forEach(dx => { [-2.5, 2.5].forEach(dz => box(s, 'white', .4, 3.4, .5, x + dx, 0, z + dz)); box(s, 'white', .4, .45, 5.5, x + dx, 3.3, z); });
+  box(s, 'shell', 3.6, .3, .6, x, 3.45, z - 2.5); box(s, 'shell', 3.6, .3, .6, x, 3.45, z + 2.5);
+  [-1.6, 1.6].forEach(dx => { box(s, glow, .1, 2.6, .1, x + dx, .6, z - 2.2, 0); box(s, glow, .1, 2.6, .1, x + dx, .6, z + 2.2, 0); });
+  const scan = new THREE.Mesh(new THREE.PlaneGeometry(4.4, 2.6), new THREE.MeshBasicMaterial({ color: 0x35e0c0, transparent: true, opacity: .22, side: THREE.DoubleSide, depthWrite: false }));
+  scan.rotation.y = Math.PI / 2; dyn.add(scan);
+  anim('QA-01', t => { scan.visible = !HALTS_ACTIVE('QA-01', t); scan.position.set(x + Math.sin(localT('QA-01', t) * 1.6) * 1.5, 1.8, z); });
+  asset('QA-01', 'Vision inspection tunnel', 'Quality', x, z, [3.8, 4, 6], [['cam', -1.6, 3.9, 2.5], ['lidar', 1.6, 3.9, 2.5], ['thermal', -1.6, 3.9, -2.5], ['prox', 1.8, 1.2, 2.8]]);
+})();
+
+/* ---------- stamping shop ---------- */
+[-48, -35, -22].forEach((x, i) => {
+  const id = 'STP-0' + (i + 1), z = -28, s = staticRoot;
+  box(s, 'dark', 8, .9, 6.4, x, 0, z, .15); ao(x, z, 8.2, 6.6);
+  [[-3.2, -2.4], [3.2, -2.4], [-3.2, 2.4], [3.2, 2.4]].forEach(([dx, dz]) => { box(s, 'shell', 1, 5.6, 1, x + dx, .9, z + dz, .12); cyl(s, 'steel', .22, .22, 5, x + dx * .72, .9, z + dz * .72, 12); });
+  box(s, 'white', 8, 1.9, 6.4, x, 6.5, z, .25); box(s, 'blue', 8.04, .18, 6.44, x, 6.75, z, .02);
+  [-1.8, 1.8].forEach(dx => { cyl(s, 'mid', .75, .75, 1, x + dx, 8.4, z); cyl(s, 'black', .35, .35, .4, x + dx, 9.4, z); });
+  box(s, 'steel', 4.8, .5, 3.6, x, .9, z);
+  box(s, 'shell', 1.1, 2.2, .7, x + 3.2, 0, z + 4.4); box(s, glow, .8, .5, .04, x + 3.2, 1.3, z + 4.76, 0);
+  const ram = grp(dyn, x, 0, z);
+  box(ram, 'blue', 5, 1.1, 3.8, 0, 0, 0, .15); [-1.4, 1.4].forEach(dx => cyl(ram, 'steel', .38, .38, 2.4, dx, 1.1, 0));
+  const blank = box(dyn, 'steel', 3.4, .08, 2.6, x, 1.4, z, 0);
+  anim(id, t => {
+    const u = ((localT(id, t) / 4 + i * .31) % 1);
+    const k = u < .5 ? 0 : u < .62 ? smooth((u - .5) / .12) : u < .7 ? 1 : 1 - smooth((u - .7) / .3);
+    ram.position.y = lerp(4.3, 1.5, k);
+    blank.position.x = x + (u < .3 ? lerp(-6, 0, smooth(u / .3)) : u > .78 ? lerp(0, 6, smooth((u - .78) / .22)) : 0);
+  });
+  asset(id, 'Stamping press ' + (i + 1), 'Stamping', x, z, [8.2, 9.4, 6.6], [['vib', 3.4, 6.2, 2.9], ['load', -3.2, 3.4, 3], ['thermal', 1.5, 8.6, 3.2], ['cam', -3.4, 7.6, 3.4], ['acoustic', 3.4, 2, 3.1]]);
+});
+[-41.5, -28.5].forEach(x => { box(staticRoot, 'mid', 4.6, .7, 2.4, x, 0, -28); for (let k = -2; k <= 2; k++) { const r = cyl(staticRoot, 'steel', .16, .16, 2.3, 0, 0, 0, 10); r.rotation.x = Math.PI / 2; r.position.set(x + k * .9, .8, -28); } });
+/* coil storage and decoiler */
+(function () {
+  const s = staticRoot;
+  const coil = (p, x, y, z) => { const o = cyl(p, 'steel', 1.35, 1.35, 1.9, 0, 0, 0, 28); o.rotation.x = Math.PI / 2; o.position.set(x, y, z); const h = cyl(p, 'black', .5, .5, 1.94, 0, 0, 0, 20); h.rotation.x = Math.PI / 2; h.position.set(x, y, z); };
+  for (let i = 0; i < 4; i++) for (let j = 0; j < 2; j++) { const x = -70 + j * 3.4, z = -42 + i * 5; box(s, 'dark', 3, .4, 2.2, x, 0, z); coil(s, x, 1.7, z); }
+  box(s, 'blue', 2.6, 2, 3.4, -58, 0, -28, .2); box(s, 'mid', 3.6, .5, 2.4, -55, .5, -28);
+  const g = grp(dyn, -58, 3.1, -28); coil(g, 0, 0, 0); box(g, 'safety', .2, 2.2, .1, 0, -1.1, 1.01, 0);
+  anim('COIL-01', t => g.rotation.z = -localT('COIL-01', t) * .7);
+  asset('COIL-01', 'Coil decoiler', 'Stamping', -58, -28, [3.4, 5, 4], [['encoder', 0, 4.6, 1.3], ['vib', 1.2, 1.9, 1.8], ['prox', 3.4, 1.2, 1.4], ['current', -1.2, 1.2, 1.8]]);
+})();
+
+/* ---------- CNC machining ---------- */
+[-61, -52, -43, -34].forEach((x, i) => {
+  const id = 'CNC-0' + (i + 1), z = -8, s = staticRoot;
+  box(s, 'dark', 7, .5, 4.8, x, 0, z); box(s, 'white', 6.8, 3.2, 3, x, .5, z - .8, .3);
+  box(s, 'white', 1.7, 2.6, 1.6, x - 2.5, .5, z + 1.4, .2); box(s, 'blue', 1.72, .2, 1.62, x - 2.5, 2.4, z + 1.4, .02);
+  mesh(new THREE.PlaneGeometry(4.6, 2.2), glass, s, x + .9, 1.9, z + 2.05);
+  box(s, 'mid', 4.7, .15, .2, x + .9, 3, z + 2); box(s, 'black', 4.4, .5, 1.2, x + .9, .5, z + 1.3);
+  box(s, 'black', 1, .7, .1, x - 2.5, 1.4, z + 2.22, .03); box(s, glow, .8, .5, .02, x - 2.5, 1.5, z + 2.29, 0);
+  ao(x, z, 7, 4.8);
+  const head = grp(dyn, x, 0, z + 1.3); box(head, 'shell', .8, 1.4, .8, 0, 2.1, 0); const spin = grp(head, 0, 1.75, 0); cyl(spin, 'steel', .18, .1, .5, 0, -.1, 0, 8); box(spin, 'black', .5, .08, .08, 0, .2, 0, 0);
+  const wp = box(dyn, 'steel', 1.3, .5, .8, x + .9, 1, z + 1.3);
+  const lamp = box(dyn, glowGreen, .25, .5, .25, x + 3, 3.7, z - .8, .05);
+  anim(id, t => { const l = localT(id, t); head.position.x = x + .9 + Math.sin(l * 1.1 + i) * 1.4; head.position.y = Math.abs(Math.sin(l * 2.7 + i)) * -.35; spin.rotation.y = l * 24; wp.rotation.y = 0; lamp.material = HALTS_ACTIVE(id, t) ? glowWarm : glowGreen; });
+  asset(id, 'CNC machining centre ' + (i + 1), 'Machining', x, z, [7.2, 4, 5], [['vib', 1, 3.9, .6], ['thermal', -1.4, 3.9, -.4], ['acoustic', 2.8, 3.2, .9], ['current', -3, 3.4, 2]]);
+});
+
+/* ---------- battery pack line ---------- */
+(function () {
+  const z = -11.5, s = staticRoot;
+  box(s, 'mid', 46, .35, 1.9, 18, .45, z); [-1, 1].forEach(k => box(s, 'safety', 46, .12, .12, 18, .8, z + k * .95, 0));
+  for (let x = -4; x <= 40; x += 3.5) [-.75, .75].forEach(k => box(s, 'dark', .2, .45, .2, x, 0, z + k, 0));
+  ao(18, z, 46, 2);
+  const packs = [];
+  for (let i = 0; i < 11; i++) { const g = grp(dyn); box(g, 'dark', 2.2, .35, 1.4, 0, 0, 0); for (let k = 0; k < 5; k++) box(g, 'blue', .3, .28, 1.2, -.8 + k * .4, .32, 0, .04); box(g, 'orange', 2, .06, .1, 0, .6, .45, 0); packs.push(g); }
+  anim('BAT-01', t => { const l = localT('BAT-01', t) * .9; packs.forEach((g, i) => { const x = -4 + ((i * 4.2 + l) % 46.2); g.position.set(Math.min(x, 40), .82, z); g.scale.setScalar(clamp(Math.min(x + 4, 41 - x), .001, 1)); }); });
+  [2, 13, 24].forEach((x, i) => {
+    const id = 'BAT-0' + (i + 1), rz = z - 3.2;
+    box(s, 'dark', 2, .3, 2, x, 0, rz); ao(x, rz, 2, 2); box(s, 'shell', 1.8, 1, 1.3, x + 2.8, 0, rz);
+    const r = robot(dyn, x, .3, rz, 'yellow', 'grip', .85);
+    const pts = [V3(x + 2.8, 1.5, rz), V3(x + 2, 2.8, rz + 1), V3(x, 1.65, z), V3(x - .6, 2.5, z - .6)];
+    anim(id, t => r.reach(path(pts, localT(id, t) / 5.5 + i * .3)));
+    asset(id, 'Cell stacking robot ' + (i + 1), 'Battery line', x, rz, [2.8, 3.6, 2.8], [['thermal', -.9, 1, .9], ['vib', .5, 1.6, .3], ['cam', 1.1, .7, 1.1], ['gas', -.9, .45, -.9]]);
+  });
+  box(s, 'white', 8, 2.6, 3.4, 34, .8, z, .5); box(s, 'blue', 8.05, .16, 3.45, 34, 2.9, z, .02);
+  box(s, glowWarm, 5.5, .5, .05, 34, 1.7, z + 1.72, 0);
+  [32, 36].forEach(x => cyl(s, 'steel', .45, .45, 1.8, x, 3.4, z - .6));
+  asset('OVN-01', 'Pack curing oven', 'Battery line', 34, z, [8.2, 4, 3.6], [['thermal', -3, 3.5, 1.4], ['gas', 3, 3.5, 1.4], ['current', 0, 3.5, 1.4], ['humidity', 3.8, 1.8, 1.9]]);
+})();
+
+/* ---------- AGV fleet ---------- */
+const AGV_LOOP = [[-62, 9.8], [62, 9.8], [64, 11.2], [62, 12.6], [-62, 12.6], [-64, 11.2]].map(p => V3(p[0], 0, p[1]));
+const loopLen = [0]; for (let i = 1; i <= AGV_LOOP.length; i++) loopLen.push(loopLen[i - 1] + AGV_LOOP[i % AGV_LOOP.length].distanceTo(AGV_LOOP[i - 1]));
+const lidarFanMat = new THREE.MeshBasicMaterial({ color: 0x2fd6ff, transparent: true, opacity: .2, side: THREE.DoubleSide, depthWrite: false });
+for (let i = 0; i < 5; i++) {
+  const id = 'AGV-0' + (i + 1), g = grp(dyn);
+  box(g, 'white', 2.8, .55, 1.7, 0, .22, 0, .22); box(g, 'blue', 2.84, .12, 1.74, 0, .4, 0, .04); box(g, 'dark', 2.2, .12, 1.4, 0, .77, 0);
+  [[-1, .8], [1, .8], [-1, -.8], [1, -.8]].forEach(([x, z]) => { const w = cyl(g, 'black', .24, .24, .2, 0, 0, 0, 14); w.rotation.x = Math.PI / 2; w.position.set(x, .24, z); });
+  if (i % 3 !== 2) { box(g, 'mid', 1.8, .14, 1.2, -.15, .9, 0, 0); box(g, i % 2 ? 'blue' : 'shell', .8, .8, 1, -.6, 1.04, 0); box(g, 'shell', .7, .55, 1, .35, 1.04, 0); }
+  cyl(g, 'black', .2, .2, .2, 1.15, .89, 0, 14);
+  const fan = new THREE.Mesh(new THREE.CircleGeometry(3.4, 24, -.5, 1), lidarFanMat); fan.rotation.x = -Math.PI / 2; const fg = grp(g, 1.15, 1.02, 0); fg.add(fan);
+  const strip = box(g, glow, 2.5, .06, .04, 0, .55, .87, 0);
+  const a = asset(id, 'Mobile robot AGV ' + (i + 1), 'Logistics', 0, 11, [3.4, 2.2, 2.4], [['lidar', 1.15, 1.2, 0], ['cam', 1.45, .6, .5], ['prox', -1.45, .5, 0], ['current', -.9, .85, .75]], { moving: () => g.position, movingObj: g });
+  anim(id, t => {
+    const L = loopLen[loopLen.length - 1], s = (localT(id, t) * 4.2 + i * L / 5) % L;
+    let k = 1; while (loopLen[k] < s) k++;
+    const p = AGV_LOOP[k - 1], q = AGV_LOOP[k % AGV_LOOP.length], f = (s - loopLen[k - 1]) / (loopLen[k] - loopLen[k - 1]);
+    g.position.lerpVectors(p, q, f); g.rotation.y = Math.atan2(-(q.z - p.z), q.x - p.x);
+    const halted = HALTS_ACTIVE(id, t); fg.rotation.y = Math.sin(t * 3 + i) * .55; fg.visible = !halted; strip.material = halted ? glowWarm : glow;
+    a.hit.position.set(g.position.x, 1.1, g.position.z); a.hit.rotation.y = g.rotation.y; a.pos.set(g.position.x, 0, g.position.z);
+  });
+}
+
+/* ---------- palletizing cell ---------- */
+(function () {
+  const x = -4, z = 25, s = staticRoot;
+  box(s, 'dark', 2.4, .35, 2.4, x, 0, z); ao(x, z, 2.4, 2.4);
+  box(s, 'mid', 2, .75, 10, x - 4, 0, z - 1); for (let k = -5; k <= 3; k++) { const r = cyl(s, 'steel', .14, .14, 1.9, 0, 0, 0, 10); r.rotation.z = Math.PI / 2; r.position.set(x - 4, .85, z + k); }
+  box(s, 'blue', 2.8, .3, 2.8, x + 3.6, 0, z); for (let a = 0; a < 2; a++) for (let b = 0; b < 2; b++) for (let c = 0; c < 2; c++) box(s, 'shell', 1.2, .7, 1.2, x + 2.95 + a * 1.3, .3 + c * .72, z - .65 + b * 1.3);
+  for (let i = 0; i < 3; i++) { box(s, 'blue', 2.6, .3, 2.6, x - 3 + i * 3.4, 0, z + 6); }
+  const r = robot(dyn, x, .35, z, 'yellow', 'grip');
+  const cargo = box(dyn, 'white', 1.1, .7, 1.1, 0, 0, 0);
+  const feed = []; for (let i = 0; i < 4; i++) feed.push(box(dyn, 'white', 1.1, .7, 1.1, x - 4, .98, 0));
+  const pts = [V3(x - 3, 3.2, z), V3(x - 4, 1.75, z), V3(x - 2.5, 3.7, z - 1), V3(x + 2.5, 3.8, z - .6), V3(x + 3.6, 2.55, z), V3(x + 1, 3.8, z + 1)];
+  anim('PAL-01', t => {
+    const l = localT('PAL-01', t), u = (l / 7) % 1, p = path(pts, u), f = u * 6;
+    r.reach(p); cargo.visible = f > 1.4 && f < 4.5; cargo.position.copy(p).y -= .45;
+    feed.forEach((b, i) => { const k = ((l * .6 + i * 2.2) % 8.8); b.position.z = z - 8 + Math.min(k, 8); b.visible = k < 8; });
+  });
+  asset('PAL-01', 'Palletizing robot', 'Packaging', x, z, [3.4, 4.4, 3.4], [['load', .8, .8, .8], ['vib', .55, 1.9, .3], ['cam', -1.2, .6, 1.2], ['lidar', 1.3, .45, -1.3]]);
+})();
+
+/* ---------- control room ---------- */
+const screenCanvas = document.createElement('canvas'); screenCanvas.width = 512; screenCanvas.height = 160;
+const screenTex = new THREE.CanvasTexture(screenCanvas);
+(function () {
+  const x = -27, z = 27, s = staticRoot;
+  box(s, 'dark', 20, .5, 13, x, 0, z, .15); ao(x, z, 20, 13);
+  [[-9.7, -6.2], [9.7, -6.2], [-9.7, 6.2], [9.7, 6.2], [0, -6.2]].forEach(([dx, dz]) => box(s, 'white', .35, 4, .35, x + dx, .5, z + dz));
+  box(s, 'white', 19.8, 4, .3, x, .5, z - 6.3);
+  mesh(new THREE.PlaneGeometry(19.4, 3.8), glass, s, x, 2.5, z + 6.2);
+  [-9.7, 9.7].forEach(dx => { const p = mesh(new THREE.PlaneGeometry(12.4, 3.8), glass, s, x + dx, 2.5, z); p.rotation.y = Math.PI / 2; });
+  [[0, -6.2, 20, .5], [0, 6.2, 20, .5]].forEach(([dx, dz, w, d]) => box(s, 'white', w, .35, d, x + dx, 4.5, z + dz));
+  [-9.75, 9.75].forEach(dx => box(s, 'white', .5, .35, 12.4, x + dx, 4.5, z));
+  const scr = new THREE.Mesh(new THREE.PlaneGeometry(16, 3), new THREE.MeshBasicMaterial({ map: screenTex, toneMapped: false })); scr.position.set(x, 2.7, z - 6.1); scene.add(scr);
+  for (let i = 0; i < 4; i++) { const dx = -6 + i * 4; box(s, 'shell', 3, .9, 1.1, x + dx, .5, z - .5); box(s, 'black', 1.3, .8, .08, x + dx, 1.45, z - .8, .02); box(s, glow, 1.15, .65, .02, x + dx, 1.52, z - .74, 0); box(s, 'blue', .7, .9, .7, x + dx, .5, z + 1.2, .2); }
+  for (let i = 0; i < 6; i++) box(s, 'dark', 1.2, 2.6, 1, x - 7.5 + i * 1.4, .5, z + 4.4);
+  for (let i = 0; i < 6; i++) box(s, glowGreen, .8, .08, .04, x - 7.5 + i * 1.4, 2.6, z + 4.92, 0);
+  asset('SRV-01', 'Edge server rack', 'Control room', x - 4, z + 4.4, [8.6, 3.4, 1.4], [['thermal', -3, 3.3, 0], ['current', 0, 3.3, 0], ['humidity', 3, 3.3, 0]], { critical: false });
+})();
+
+/* ---------- utilities yard ---------- */
+(function () {
+  const s = staticRoot;
+  [[-62, 24], [-55.5, 24]].forEach(([x, z], i) => { cyl(s, 'white', 2.5, 2.5, 8, x, .4, z, 32); sph(s, 'white', 2.5, x, 8.4, z, true); cyl(s, 'blue', 2.54, 2.54, i ? 3 : 1.6, x, 2.2, z, 32); cyl(s, 'dark', 2.7, 2.7, .4, x, 0, z, 32); for (let y = 1; y < 9; y += .5) box(s, 'mid', .7, .07, .07, x, y, z + 2.6, 0); ao(x, z, 4.6, 4.6); });
+  for (let i = 0; i < 3; i++) { const x = -62 + i * 5.2; box(s, 'shell', 4, 2.2, 3, x, 0, 32.5, .3); const t = cyl(s, 'blue', 1, 1, 3.6, 0, 0, 0, 20); t.rotation.z = Math.PI / 2; t.position.set(x, 3.2, 32.5); box(s, 'black', 1.4, .8, .05, x - .8, .8, 34.02, .02); box(s, glowGreen, .2, .2, .03, x + 1.2, 1.5, 34.05, 0); ao(x, 32.5, 4, 3); }
+  tube(s, mat('steel'), [[-62, 3.2, 31], [-62, 5, 29], [-62, 5, 26.4]], .24);
+  tube(s, mat('blue'), [[-55.5, 3, 31], [-55.5, 3, 28], [-47, 3, 28], [-47, 3, 22]], .24);
+  tube(s, mat('safety'), [[-55.5, 8, 21.5], [-55.5, 10, 18.6], [-70, 10, 18.6], [-70, 6, -20]], .18);
+  const fans = [];
+  [-48.5, -43.5].forEach(x => { cyl(s, 'white', 1.7, 2.2, 4.2, x, 0, 22.5, 24); cyl(s, 'blue', 1.78, 1.78, .35, x, 4.1, 22.5, 24); cyl(s, 'black', 1.55, 1.55, .1, x, 4.4, 22.5, 24); const f = grp(dyn, x, 4.58, 22.5); for (let k = 0; k < 5; k++) { const b = grp(f); b.rotation.y = k / 5 * 6.283; box(b, 'steel', 1.35, .07, .36, .75, 0, 0, 0); } ao(x, 22.5, 4, 4); fans.push(f); });
+  anim('CT-01', t => fans.forEach((f, i) => f.rotation.y = localT('CT-01', t) * (7 + i)));
+  for (let i = 0; i < 2; i++) { const x = -50 + i * 6; box(s, 'mid', 3.6, 3, 3, x, .3, 38, .2); for (let k = -3; k <= 3; k++) box(s, 'dark', .15, 2.4, 3.5, x + k * .5, .6, 38, 0); for (let k = -1; k <= 1; k++) { cyl(s, 'white', .14, .22, 1.1, x + k, 3.3, 38, 8); cyl(s, 'blue', .24, .24, .12, x + k, 3.8, 38, 8); } ao(x, 38, 3.8, 3.6); }
+  asset('CMP-01', 'Air compressor station', 'Utilities', -56.8, 32.5, [15, 4.6, 3.6], [['pressure', -5.2, 4.4, 0], ['vib', 0, 4.4, 0], ['thermal', 5.2, 4.4, 0], ['acoustic', 7, 1.4, 1.8]]);
+  asset('TNK-01', 'Process gas storage', 'Utilities', -58.7, 24, [12, 11, 5.4], [['pressure', -3.3, 11.2, 0], ['gas', 3.2, 11.2, 0], ['flow', 3.2, 3, 2.8], ['thermal', -3.3, 3, 2.8]]);
+  asset('CT-01', 'Cooling towers', 'Utilities', -46, 22.5, [9.6, 5, 4.6], [['flow', -4.5, 1.5, 2], ['thermal', -2.5, 4.9, 1.6], ['vib', 2.5, 4.9, 1.6], ['humidity', 4.4, 1.5, 2]]);
+  asset('SUB-01', 'Power substation', 'Utilities', -47, 38, [10, 4.6, 3.8], [['current', -3, 4.5, 0], ['thermal', 3, 4.5, 0], ['motion', -5, 1.4, 1.8], ['cam', 5, 3.6, 1.8]]);
+})();
+
+/* ---------- solar roof canopy + charging yard + dock ---------- */
+(function () {
+  const s = staticRoot;
+  /* finished vehicles on chargers */
+  for (let i = 0; i < 5; i++) {
+    const x = -62 + i * 6.2, z = 3;
+    zoneRect(x - 1.8, z - 3, x + 1.8, z + 3, 'white');
+    box(s, 'white', .6, 1.7, .5, x, 0, z - 3.6, .15); box(s, glowGreen, .3, .1, .04, x, 1.35, z - 3.33, 0);
+    if (i !== 3) { const c = makeCar(s); c.g.position.set(x, 0, z); c.g.rotation.y = Math.PI / 2; c.paint.color.setHex(CAR_COLORS[i % 5]); c.paint.metalness = .45; ao(x, z, 2.2, 4.6); }
+  }
+  asset('CHG-01', 'Vehicle charging bay', 'Outbound', -49.6, 0, [30, 2.2, 8], [['thermal', -12.4, 2, -3.6], ['current', -6.2, 2, -3.6], ['cam', 0, 2, -3.6], ['motion', 12.4, 2, -3.6]], { critical: false });
+  /* dock canopy with solar panels */
+  const solar = new THREE.MeshStandardMaterial({ color: 0x16326e, roughness: .18, metalness: .75 });
+  for (let i = 0; i < 4; i++) {
+    const x = 14 + i * 12, z = 45.5;
+    [-5, 5].forEach(d => box(s, 'white', .3, 3, .3, x + d, 0, z));
+    const g = grp(s, x, 3.2, z); g.rotation.x = .22; box(g, 'white', 11.4, .2, 6.2, 0, 0, 0, .04);
+    for (let a = 0; a < 6; a++) for (let b = 0; b < 3; b++) box(g, solar, 1.75, .08, 1.8, -4.6 + a * 1.84, .2, -1.9 + b * 1.9, .02);
+  }
+  /* trucks */
+  const truck = (p, c) => { box(p, 'white', 3.6, 3.2, 10, 0, 1.1, -1.5, .2); box(p, 'blue', 3.64, .4, 10.04, 0, 2, -1.5, .04); box(p, c, 3.4, 2.6, 2.8, 0, .8, 5.2, .5); box(p, glassDark, 3.1, 1.1, .1, 0, 2, 6.62, .02); box(p, 'dark', 3, .35, 13, 0, .75, 0, .05); [-4.8, -2.8, 2.6, 5.4].forEach(z => [-1.55, 1.55].forEach(x => { const w = cyl(p, 'black', .68, .68, .55, 0, 0, 0, 16); w.rotation.z = Math.PI / 2; w.position.set(x, .68, z); })); };
+  const t1 = grp(s, 68.5, 0, 24); t1.rotation.y = Math.PI / 2 * 0; truck(t1, 'blue'); ao(68.5, 24, 3.6, 13);
+  const t2 = grp(dyn, 77, 0, 0); truck(t2, 'orange');
+  anim('_', t => { t2.position.z = -60 + ((t * 6) % 120); t2.visible = Math.abs(t2.position.z) < 48; });
+  /* bollards, extinguishers, cabinets */
+  for (let x = -66; x < 64; x += 7) { cyl(s, 'safety', .16, .16, .9, x, 0, 14.3, 10); }
+  for (let x = -4; x < 60; x += 12) { box(s, 'shell', 1.6, 1.9, .8, x, 0, -45, .1); box(s, glowGreen, .18, .18, .03, x + .4, 1.5, -44.58, 0); }
+  for (let i = 0; i < 6; i++) { const x = 30 + i * 4.6; box(s, 'white', 3.4, 2.4, 3, x, 0, -41, .25); box(s, 'blue', 3.44, .16, 3.04, x, 1.7, -41, .02); cyl(s, 'steel', .5, .5, 1.4, x, 2.4, -41); ao(x, -41, 3.4, 3); }
+  tube(s, mat('steel'), [[30, 3.8, -41], [30, 5, -37], [53, 5, -37], [53, 3.8, -41]], .2);
+  for (let i = 0; i < 4; i++) for (let j = 0; j < 3; j++) { const x = -4 + i * 3.4, z = -43 + j * 2.4; box(s, 'blue', 2.6, .22, 1.8, x, 0, z, .04); if (hash(i * 7 + j) > .35) box(s, 'shell', 2.2, 1 + hash(i + j * 9), 1.5, x, .22, z); }
+})();
+
+/* ---------- people ---------- */
+function person(p, vest = 'vest', helmet = 'white') {
+  const g = grp(p);
+  [-.14, .14].forEach(x => box(g, 'black', .2, .85, .24, x, 0, 0, .06));
+  box(g, vest, .62, .72, .38, 0, .85, 0, .14);
+  [-.4, .4].forEach(x => box(g, 'dark', .15, .66, .18, x, .88, 0, .05));
+  sph(g, mat('skin'), .2, 0, 1.78, 0); sph(g, mat(helmet), .23, 0, 1.84, 0, true);
+  g.scale.setScalar(1.15); return g;
+}
+const walkers = [
+  { a: [-20, 15.8], b: [6, 15.8], v: 'vest', h: 'white', o: 0 },
+  { a: [-26, -15.5], b: [-26, -3], v: 'lime', h: 'safety', o: 11 },
+  { a: [61, 17], b: [61, 40], v: 'vest', h: 'blue', o: 23 }
+].map(w => ({ ...w, g: person(dyn, w.v, w.h) }));
+anim('_', t => walkers.forEach(w => {
+  const L = Math.hypot(w.b[0] - w.a[0], w.b[1] - w.a[1]), c = ((t * 1.1 + w.o) % (2 * L)) / L, f = c < 1 ? c : 2 - c;
+  w.g.position.set(lerp(w.a[0], w.b[0], f), Math.abs(Math.sin(t * 6 + w.o)) * .05, lerp(w.a[1], w.b[1], f));
+  w.g.rotation.y = Math.atan2(w.b[0] - w.a[0], w.b[1] - w.a[1]) + (c < 1 ? 0 : Math.PI);
+}));
+
+/* ---------- inspection drone ---------- */
+(function () {
+  const g = grp(dyn); box(g, 'white', 1, .3, 1, 0, 0, 0, .14); sph(g, glassDark, .24, .3, -.02, .3);
+  const rotors = [];
+  [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([x, z]) => { const arm = box(g, 'dark', .9, .08, .1, x * .42, .12, z * .42, 0); arm.rotation.y = -Math.atan2(z, x); const r = grp(g, x * .75, .34, z * .75); box(r, 'black', 1, .02, .09, 0, 0, 0, 0); rotors.push(r); });
+  const beam = new THREE.Mesh(new THREE.ConeGeometry(2.6, 8, 24, 1, true), new THREE.MeshBasicMaterial({ color: 0x3f8cff, transparent: true, opacity: .09, depthWrite: false, side: THREE.DoubleSide }));
+  beam.position.y = -4.2; g.add(beam);
+  const a = asset('DRN-01', 'Inspection drone', 'Airspace', 0, 0, [2.4, 1.2, 2.4], [['cam', .35, -.1, .35], ['thermal', -.35, -.1, .35], ['lidar', 0, .4, 0], ['motion', 0, -.1, -.4]], { moving: () => g.position, movingObj: g, critical: false });
+  anim('DRN-01', t => {
+    const l = localT('DRN-01', t) * .09;
+    g.position.set(Math.sin(l) * 44, 11 + Math.sin(l * 6) * .5, Math.sin(l * 2) * 20 - 8); g.rotation.y = l * 3;
+    rotors.forEach((r, i) => r.rotation.y = t * 40 + i); beam.visible = !HALTS_ACTIVE('DRN-01', t);
+    a.hit.position.copy(g.position); a.pos.copy(g.position);
+  });
+})();
+
+
+/* ---------- ARTIST PASS: exterior shell, gantry, showroom, detail ---------- */
+let introOn = false;
+const glowRed = new THREE.MeshBasicMaterial({ color: 0xff4d5f, toneMapped: false });
+renderer.toneMappingExposure = 1.08;
+Object.assign(mat('floor'), { roughness: .5, metalness: .12, envMapIntensity: .9 });
+box(staticRoot, 'slab', 340, .3, 280, 0, -2.75, 0, 0);
+box(staticRoot, 'slab', 170, 2.4, 34, 2, -2.45, 70, .8);
+box(staticRoot, 'road', 140, .05, 14, -6, -.06, 68, 0);
+
+(function detail() {
+  const s = staticRoot;
+  /* roof gantry: trusses, hanger rods, light bars, purlins */
+  [-40, -12, 14, 38].forEach(z => {
+    box(s, 'steel', 142, .35, .35, -6, 8.7, z, .05); box(s, 'steel', 142, .3, .3, -6, 7.9, z, .05);
+    for (let x = -74; x <= 62; x += 4) box(s, 'mid', .14, .8, .14, x, 7.9, z, 0);
+    for (let x = -70; x <= 58; x += 12) { box(s, 'mid', .08, 1, .08, x, 7.3, z, 0); box(s, lampMat, 7, .14, .6, x, 7.2, z, .02); }
+  });
+  for (let x = -76; x <= 64; x += 20) box(s, 'white', .5, .5, 100, x, 9.1, 0, .08);
+  tube(s, mat('steel'), [[-76, 7.4, -46.5], [62, 7.4, -46.5]], .32);
+  tube(s, mat('orange'), [[-76, 6.7, -46.5], [62, 6.7, -46.5]], .2);
+  box(s, 'dark', 138, .12, 1, -7, 5.6, -46.8, .02);
+  /* per-cell detail: bollards, stack lights, control cabinets */
+  [[-66, -38, -12, -18], [-6, -34, 28, -18.5], [-66, -13, -28, -2], [-8, -16.5, 44, -7], [-34, -3.5, 59, 7.5], [-12, 17, 4, 33], [-66, 18, -40, 42]].forEach(([x1, z1, x2, z2]) => {
+    [[x1, z1], [x2, z1], [x2, z2], [x1, z2]].forEach(([x, z]) => { cyl(s, 'black', .3, .34, 1.1, x, 0, z, 14); cyl(s, 'safety', .32, .32, .28, x, .7, z, 14); });
+    cyl(s, 'steel', .07, .07, 2.6, x1, 0, z1, 8);
+    [[glowGreen, 2.6], ['dark', 3.05], ['dark', 3.5]].forEach(([m, y]) => cyl(s, m, .26, .26, .4, x1, y, z1, 14));
+    const cx = (x1 + x2) / 2; box(s, 'dark', 1.6, 2.7, 1, cx, 0, z1 - 1.2, .1); box(s, glow, 1.1, .5, .04, cx, 1.5, z1 - .68, 0);
+  });
+  /* landscaping, light poles, parked cars */
+  for (let x = -72; x <= 60; x += 12) { cyl(s, 'dark', .25, .35, 3, x, 0, 78, 8); sph(s, 'lime', 2.6, x, 4.6, 78); sph(s, 'lime', 1.8, x + 1, 6.4, 78.4); }
+  for (let x = -66; x <= 54; x += 24) { cyl(s, 'steel', .15, .2, 9, x, 0, 60, 8); box(s, lampMat, 1.8, .15, .5, x, 9, 60, .02); }
+  for (let x = -62; x <= 48; x += 8) box(s, 'white', .15, .02, 5, x, -.03, 66, 0);
+})();
+
+/* showroom where the warehouse used to be */
+(function showroom() {
+  const s = staticRoot, C = [0x1f56d8, 0xe9edf3, 0xc8322f]; box(s, 'white', 46, .5, 22, 33, 0, 27, .2);
+  box(s, 'dark', 46, 6, .5, 33, .5, 38.5, .1); box(s, glow, 46, .12, .2, 33, 6.4, 38.2, 0);
+  const cs = [17, 33, 49].map((x, i) => {
+    cyl(s, 'dark', 4.6, 4.6, .4, x, .5, 27, 40); cyl(s, glow, 4.7, 4.7, .05, x, .9, 27, 40);
+    const c = makeCar(scene); c.g.scale.setScalar(1.5); c.g.position.set(x, 1.4, 27); c.paint.color.setHex(C[i]); c.paint.metalness = .45; c.paint.roughness = .2; return c;
+  });
+  anim('SHOW-01', t => cs.forEach((c, i) => { c.g.rotation.y = t * .22 + i * 2.1; }));
+})();
+
+/* exterior shell: facade, canopy, sign, skylit roof - wraps the plant for the intro, then retracts */
+const shell = new THREE.Group(); scene.add(shell);
+const wallK = new THREE.Group(), roof = new THREE.Group(), entry = new THREE.Group(); shell.add(wallK, roof, entry);
+const roofSolid = new THREE.MeshStandardMaterial({ color: 0xd3dae6, roughness: .5, metalness: .15, transparent: true });
+const roofGlass = new THREE.MeshStandardMaterial({ color: 0x9fc4ff, roughness: .1, metalness: .3, transparent: true, opacity: .55 });
+for (let i = 0; i < 12; i++) { const x = -77 + 11.75 * (i + .5); box(roof, roofSolid, 8.6, .5, 99, x, 9.8, 1, .05); box(roof, roofGlass, 3, .15, 99, x + 5.9, 9.95, 1, 0); }
+box(wallK, 'white', 141, 1.4, .9, -6.5, 0, 50, .08); box(wallK, 'white', 141, 1.1, 1, -6.5, 8.8, 50, .08);
+mesh(new THREE.PlaneGeometry(141, 7.8), glass, wallK, -6.5, 5.3, 50);
+for (let x = -77; x <= 64; x += 5) box(wallK, 'steel', .25, 8.8, .4, x, 0, 50, .03);
+for (let x = -75; x <= 64; x += 10) box(wallK, 'white', .8, 9.5, .8, x, 0, 50.3, .1);
+box(wallK, 'white', .9, 1.4, 98, 64, 0, 1, .08); box(wallK, 'white', 1, 1.1, 98, 64, 8.8, 1, .08);
+mesh(new THREE.PlaneGeometry(98, 7.8), glass, wallK, 64, 5.3, 1).rotation.y = Math.PI / 2;
+for (let z = -48; z <= 50; z += 5) box(wallK, 'steel', .4, 8.8, .25, 64, 0, z, .03);
+box(entry, 'white', 24, .7, 9, -30, 7.4, 54.5, .12); box(entry, lampMat, 22, .08, .4, -30, 7.3, 58.8, 0);
+[-40, -20].forEach(x => cyl(entry, 'steel', .35, .35, 7.4, x, 0, 58.5, 14));
+box(entry, 'dark', 22, 3.2, .3, -30, 8.1, 59, .1);
+(function sign() {
+  const c = document.createElement('canvas'); c.width = 1100; c.height = 160; const g = c.getContext('2d');
+  g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#fff'; g.font = '700 92px "Space Grotesk",system-ui,sans-serif'; g.fillText('MERIDIAN', 550, 70);
+  g.fillStyle = '#9fb8ff'; g.font = '500 26px Inter,system-ui,sans-serif'; g.fillText('A D V A N C E D   V E H I C L E   M A N U F A C T U R I N G', 550, 132);
+  const t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding;
+  mesh(new THREE.PlaneGeometry(22, 3.2), new THREE.MeshBasicMaterial({ map: t, transparent: true, toneMapped: false }), entry, -30, 9.7, 59.2);
+})();
+shell.traverse(o => { o.castShadow = false; o.receiveShadow = false; });
+function shellSet(k) { roofSolid.color.copy(mat('shell').color); roofSolid.opacity = k; roofGlass.opacity = .55 * k; roof.visible = k > .01; }
+function wallSet(k) { wallK.scale.y = k; entry.visible = k > .5; }
+
+/* ---------- merge static meshes by material (keeps draw calls low) ---------- */
+(function bake() {
+  staticRoot.updateMatrixWorld(true);
+  const buckets = new Map();
+  staticRoot.traverse(o => {
+    if (!o.isMesh) return;
+    const g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
+    Object.keys(g.attributes).forEach(k => { if (k !== 'position' && k !== 'normal') g.deleteAttribute(k); });
+    g.clearGroups(); g.applyMatrix4(o.matrixWorld);
+    if (!buckets.has(o.material)) buckets.set(o.material, []);
+    buckets.get(o.material).push(g);
+  });
+  buckets.forEach((list, m) => {
+    const o = new THREE.Mesh(THREE.BufferGeometryUtils.mergeBufferGeometries(list), m);
+    const solid = !m.transparent && !m.isMeshBasicMaterial;
+    o.castShadow = solid; o.receiveShadow = solid; scene.add(o);
+  });
+})();
+
+/* light pools under the work cells, night only */
+const nightGlows = [[10, -26, 38, 18, 0x2f6bff], [41, -26, 28, 14, 0x5a8cff], [-35, -28, 48, 18, 0x2f6bff], [24, 2, 70, 12, 0x2459d8], [18, -13, 52, 12, 0x1fb8c8], [-47, -8, 40, 14, 0x2459d8], [33, 27, 52, 28, 0x24408f], [-27, 27, 26, 18, 0xff9a3d], [-4, 25, 18, 18, 0xff9a3d]].map(([x, z, w, d, c]) => {
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), new THREE.MeshBasicMaterial({ map: dotTex, color: c, transparent: true, opacity: .3, depthWrite: false, blending: THREE.AdditiveBlending }));
+  m.rotation.x = -Math.PI / 2; m.position.set(x, .05, z); scene.add(m); return m;
+});
+
+let NIGHT = false;
+function applyTheme(night) {
+  NIGHT = night; const i = night ? 1 : 0;
+  Object.keys(MATS).forEach(k => MATS[k].color.setHex(PAL[k][i]));
+  Object.values(MATS).forEach(m => m.envMapIntensity = night ? .22 : .5);
+  scene.background = new THREE.Color(PAL.bg[i]);
+  scene.fog = new THREE.Fog(PAL.bg[i], 330, 620);
+  hemi.intensity = night ? .16 : .24; hemi.color.setHex(night ? 0x5b74b8 : 0xffffff);
+  sun.intensity = night ? .75 : 1.35; sun.color.setHex(night ? 0x9fb4ff : 0xfff6ea);
+  fill.intensity = night ? .4 : .16;
+  renderer.toneMappingExposure = night ? .98 : .86;
+  [['safety', 0xb98f00, .7], ['blue', 0x1b4fd0, .45], ['yellow', 0xf2a900, .16], ['orange', 0xe85c16, .12]].forEach(([k, c, n]) => { if (MATS[k]) { MATS[k].emissive.setHex(c); MATS[k].emissiveIntensity = night ? n : 0; } });
+  nightGlows.forEach(o => o.visible = night);
+  glass.opacity = night ? .12 : .17; aoMat.opacity = night ? .5 : .24;
+}
+
+/* ============ SIMULATION: sensors, readings, calibration, fault model ============ */
+const TYPES = {
+  cam:      { n: 'Vision camera',   s: 'CAM', u: 'fps',   base: 60,   amp: .5,  d: 1, warn: 52,  crit: 40,  low: true,  alt: ['Image sharpness', '%', 96] },
+  thermal:  { n: 'Thermal imager',  s: 'THM', u: '°C',    base: 46,   amp: 1.4, d: 1, warn: 68,  crit: 82 },
+  vib:      { n: 'Vibration',       s: 'VIB', u: 'mm/s',  base: 2.1,  amp: .22, d: 2, warn: 4.5, crit: 7.1 },
+  motion:   { n: 'Motion detector', s: 'MOT', u: 'ev/min',base: 6,    amp: 1.5, d: 0, warn: 18,  crit: 30 },
+  lidar:    { n: 'LiDAR scanner',   s: 'LDR', u: '% rtn', base: 97.5, amp: .6,  d: 1, warn: 88,  crit: 70,  low: true },
+  torque:   { n: 'Joint torque',    s: 'TRQ', u: 'Nm',    base: 184,  amp: 9,   d: 0, warn: 240, crit: 285 },
+  current:  { n: 'Motor current',   s: 'CUR', u: 'A',     base: 18.4, amp: .9,  d: 1, warn: 26,  crit: 32 },
+  pressure: { n: 'Pressure',        s: 'PRS', u: 'bar',   base: 6.8,  amp: .09, d: 2, warn: 8.2, crit: 9.4 },
+  acoustic: { n: 'Acoustic',        s: 'ACS', u: 'dB',    base: 71,   amp: 1.8, d: 1, warn: 83,  crit: 92 },
+  gas:      { n: 'Gas / VOC',       s: 'GAS', u: 'ppm',   base: 12,   amp: 1.2, d: 1, warn: 35,  crit: 60 },
+  encoder:  { n: 'Encoder',         s: 'ENC', u: 'µm err',base: 8,    amp: 1.2, d: 1, warn: 25,  crit: 50 },
+  load:     { n: 'Load cell',       s: 'LDC', u: 'kN',    base: 412,  amp: 7,   d: 0, warn: 480, crit: 540 },
+  prox:     { n: 'Proximity',       s: 'PRX', u: 'mm',    base: 24,   amp: .4,  d: 1, warn: 30,  crit: 38 },
+  humidity: { n: 'Humidity',        s: 'HUM', u: '% RH',  base: 44,   amp: 1,   d: 1, warn: 62,  crit: 75 },
+  flow:     { n: 'Flow meter',      s: 'FLW', u: 'L/min', base: 128,  amp: 2.6, d: 0, warn: 100, crit: 75,  low: true }
+};
+
+/* Failure physics per sensor type. soft = recovers by restart, hard = needs replacement */
+const FAULTS = {
+  cam: { soft: ['Image pipeline buffer overrun', 'Network burst delays frames', 'Frame buffer overruns', 'Frame rate collapses'],
+         hard: ['Weld spatter breached the lens guard', 'Spatter pits the protective window', 'Contrast falls, autofocus hunts continuously', 'Focus actuator burns out', 'Fit a new camera and a shutter-type lens guard', 'Add lens-guard inspection to every shift changeover'] },
+  thermal: { soft: ['Reference shutter stuck during self-calibration', 'Shutter lags during flat-field correction', 'Image offset drifts', 'Readings leave the plausible range'],
+         hard: ['Cooling air filter clogged with overspray dust', 'Filter differential pressure rises', 'Imager housing temperature climbs', 'Microbolometer array damaged by heat', 'Replace the imager and its air filter', 'Alarm on filter differential pressure before it passes 250 Pa'] },
+  vib: { soft: ['Electrical noise burst from a nearby drive', 'Drive switching noise couples into signal cable', 'Signal floor rises', 'Accelerometer amplifier saturates'],
+         hard: ['Mounting stud loosened and cracked the sensor cable', 'Mount torque relaxes after thermal cycling', 'Resonance appears at 1.8 kHz', 'Cable conductor fatigues and opens', 'Replace accelerometer and cable, torque stud to 7 Nm', 'Use thread-locker and add a resonance-band alarm'] },
+  motion: { soft: ['Electromagnetic interference from welding current', 'EMI burst on supply rail', 'False triggers spike', 'Watchdog timer expires'],
+         hard: ['Moisture ingress through a failed gasket', 'Gasket seal hardens and splits', 'Condensation forms on the element', 'Detector element shorts', 'Replace the detector with an IP67 unit', 'Check gaskets at the quarterly service'] },
+  lidar: { soft: ['Reflective glare saturated the receiver', 'Glossy surface reflects the beam back', 'Return quality drops', 'Scan frames fail checksum'],
+         hard: ['Dust build-up stalled the scan motor', 'Dust film reduces return rate', 'Scan motor current climbs', 'Scan motor bearing seizes', 'Replace the LiDAR head', 'Add an air-knife over the window and trend motor current'] },
+  torque: { soft: ['Zero offset jumped after an impact', 'Tool contacts fixture', 'Strain bridge offset shifts', 'Reading disagrees with motor current'],
+         hard: ['Overload cracked the strain gauge bond', 'Repeated overload at cycle end', 'Hysteresis grows', 'Gauge bond fractures', 'Replace the torque transducer', 'Lower approach speed and set an overload trip at 110%'] },
+  current: { soft: ['ADC lock-up after a supply dip', 'Supply voltage dips', 'Converter reference drifts', 'Reading freezes'],
+         hard: ['Loose terminal arced and burned the shunt', 'Terminal screw relaxes', 'Contact resistance heats the joint', 'Arcing destroys the shunt', 'Replace current transducer and terminal block', 'Thermographic scan of terminals every month'] },
+  pressure: { soft: ['Pressure spike latched the transmitter', 'Valve slams shut', 'Water-hammer spike', 'Output latches high'],
+         hard: ['Condensate blocked the port and corroded the diaphragm', 'Dryer dew point rises', 'Water collects in the sensing line', 'Diaphragm corrodes through', 'Replace transmitter and service the air dryer', 'Alarm on dew point and drain the line daily'] },
+  acoustic: { soft: ['Preamp clipped on an impact transient', 'Loud impact nearby', 'Preamp clips', 'Bias takes too long to recover'],
+         hard: ['Oil mist coated and tore the membrane', 'Oil mist settles on windscreen', 'Sensitivity falls steadily', 'Membrane tears', 'Replace the microphone capsule', 'Change windscreens weekly'] },
+  gas: { soft: ['Cross-sensitivity to a cleaning solvent', 'Solvent wipe nearby', 'Baseline jumps', 'Reading exceeds plausibility check'],
+         hard: ['Electrochemical cell reached end of life', 'Cell sensitivity decays', 'Span check begins to fail', 'Electrolyte depleted', 'Replace the sensing cell and span-calibrate', 'Schedule cell replacement at 18 months'] },
+  encoder: { soft: ['CRC errors from a transient on the bus', 'Bus transient', 'CRC errors accumulate', 'Position frame rejected'],
+         hard: ['Cable fatigue at the flex point broke a data pair', 'Cable flexes past minimum bend radius', 'Intermittent CRC errors', 'Data pair breaks', 'Replace encoder cable and read head', 'Fit a high-flex cable and count CRC errors daily'] },
+  load: { soft: ['Charge amplifier drifted past its window', 'Long dwell builds charge', 'Zero drifts', 'Tare check fails'],
+         hard: ['Off-centre loading fatigued the load cell', 'Die alignment drifts', 'Load becomes uneven across columns', 'Load cell flexure cracks', 'Replace the load cell and realign the die', 'Verify die parallelism at each changeover'] },
+  prox: { soft: ['Metal chip bridged the sensing face', 'Chip lands on sensor face', 'Output sticks on', 'Plausibility check fails'],
+         hard: ['Sensor face crushed by a misaligned part', 'Part guide wears', 'Clearance to the face shrinks', 'Part strikes the sensor', 'Replace sensor and part guide', 'Gauge guide wear every 500 hours'] },
+  humidity: { soft: ['Condensation on the element', 'Cold air draught', 'Element saturates', 'Reading pins at 100%'],
+         hard: ['Solvent vapour degraded the polymer element', 'Solvent exposure accumulates', 'Response slows', 'Element fails open', 'Replace the probe with a solvent-resistant type', 'Fit a PTFE filter cap'] },
+  flow: { soft: ['Air bubble passed the measuring tube', 'Air entrained at pump suction', 'Signal becomes erratic', 'Zero-flow flag raised'],
+         hard: ['Scale deposits jammed the flow element', 'Water hardness rises', 'Scale narrows the bore', 'Element jams', 'Replace the flow meter and descale the loop', 'Trend conductivity and dose inhibitor'] }
+};
+
+/* ---------- build sensor instances ---------- */
+const SENSORS = [];
+ASSETS.forEach((a, ai) => {
+  a.sensors = a.sensorsDef.map(([type, x, y, z], si) => {
+    const T = TYPES[type], seed = ai * 13 + si * 3 + 1;
+    const s = {
+      key: a.id + ':' + type, id: a.id + '-' + T.s, type, T, asset: a, off: V3(x, y, z), seed,
+      bias: (hash(seed) - .5) * T.amp * 1.4,
+      cal: { daysAgo: 3 + Math.floor(hash(seed + 2) * 80), offset: (hash(seed + 4) - .5) * .9, gain: 1 + (hash(seed + 6) - .5) * .012, drift: .02 + hash(seed + 8) * .3, interval: 90, recalAt: null },
+      serial: type.toUpperCase().slice(0, 3) + '-' + (100000 + Math.floor(hash(seed + 11) * 899999)),
+      hours: Math.floor(800 + hash(seed + 12) * 14000)
+    };
+    SENSORS.push(s); return s;
+  });
+});
+const SENSOR = Object.fromEntries(SENSORS.map(s => [s.key, s]));
+
+/* ---------- incidents ---------- */
+const INCIDENTS = [];
+let NOW = 0;
+const START_WALL = Date.now();
+const clock = t => new Date(START_WALL + t * 1000).toLocaleTimeString('en-GB', { hour12: false });
+
+function makeIncident(sensor, mode) {
+  const a = sensor.asset, T = sensor.T, F = FAULTS[sensor.type], f = F[mode === 'hard' ? 'hard' : 'soft'], t0 = NOW + .5;
+  const inc = { n: INCIDENTS.length + 1, sensor, asset: a, mode, t0, tFail: t0 + 13, done: false, replaced: null, replaceAt: null, fired: 0 };
+  inc.id = 'INC-' + String(inc.n).padStart(3, '0');
+  const E = (dt, kind, title, detail) => ({ dt, kind, title, detail });
+  const fmt = v => v.toFixed(T.d) + ' ' + T.u;
+  inc.events = mode === 'hard' ? [
+    E(0, 'cause', 'Root cause begins', f[1] + '.'),
+    E(5, 'warn', 'First symptom', f[2] + '. ' + sensor.id + ' leaves its normal band.'),
+    E(9, 'warn', 'Peers disagree', 'Fusion residual passes 3σ. ' + sensor.id + ' weight is cut.'),
+    E(13, 'fail', 'Sensor failed', f[3] + '. Signal lost.'),
+    E(15, 'act', 'Sensor isolated', a.critical ? a.name + ' held in safe stop. Remaining sensors keep watching.' : 'Fusion continues on the remaining sensors.'),
+    E(17, 'act', 'Restart attempt 1', 'Power cycle sent. No response on the bus.'),
+    E(21, 'act', 'Restart attempt 2', 'Self-test returns hardware error 0x2F.'),
+    E(24, 'fail', 'Replacement required', 'Recalibration impossible. Work order raised.')
+  ] : [
+    E(0, 'cause', 'Trigger', f[1] + '.'),
+    E(5, 'warn', 'First symptom', f[2] + '.'),
+    E(9, 'warn', 'Peers disagree', 'Fusion residual passes 3σ. ' + sensor.id + ' weight is cut.'),
+    E(13, 'fail', 'Sensor failed', f[3] + '.'),
+    E(15, 'act', 'Isolated, running on peers', 'Fusion now uses ' + (a.sensors.length - 1) + ' of ' + a.sensors.length + ' sensors. Production continues at reduced confidence.'),
+    E(18, 'act', 'Restarting sensor', 'Soft power cycle and firmware reload.'),
+    E(23, 'act', 'Self-test passed', 'Memory, bus and element checks all pass.'),
+    E(26, 'act', 'Recalibrating', 'Zero and span matched against on-board reference and peer sensors.'),
+    E(32, 'ok', 'Back online', 'Residual inside 0.5σ. Full weight restored.')
+  ];
+  inc.end = t0 + inc.events[inc.events.length - 1].dt;
+  inc.f = f; inc.isHard = mode === 'hard';
+  inc.cause = f[0];
+  inc.chain = [f[1], f[2], f[3], inc.isHard ? 'Restart and recalibration fail' : 'Restart clears the fault'];
+  inc.fix = inc.isHard
+    ? ['Lock out ' + a.name + ' before access', f[4], 'Run zero and span calibration, then verify against peers for 10 minutes']
+    : ['No part needed. The sensor recovered on its own', 'Watch ' + sensor.id + ' for a repeat within 24 hours', 'Replace it if the same fault returns 3 times in a week'];
+  inc.prevent = inc.isHard ? f[5] : 'Shield and separate the signal path, and keep firmware current';
+  inc.factors = inc.isHard
+    ? [['Primary: ' + f[0], 86], ['Calibration age ' + sensor.cal.daysAgo + ' days', 9], ['Duty hours ' + sensor.hours.toLocaleString('en-US'), 5]]
+    : [['Primary: ' + f[0], 78], ['Signal path susceptibility', 15], ['Calibration drift', 7]];
+  inc.peak = fmt(T.low ? T.crit * .55 : T.crit * 1.18);
+  INCIDENTS.push(inc);
+  if (inc.isHard && a.critical) {
+    const id = a.id, span = [inc.tFail, 1e9];
+    (HALTS[id] = HALTS[id] || []).push(span); inc.halt = span;
+    /* a stopped weld, press-line or main conveyor asset starves the line */
+    if (id.startsWith('WR-') || id === 'QA-01' || id === 'PNT-01') { const l = [inc.tFail, 1e9]; (HALTS['CNV-BODY'] = HALTS['CNV-BODY'] || []).push(l); inc.lineHalt = l; }
+  }
+  return inc;
+}
+/*ARCTIC-REPORT*/
+function arcticReport(A){
+const D=document,$=i=>D.getElementById(i),E=s=>String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+const RANK={ok:0,cal:1,warn:2,restart:3,fail:4,replace:5},LBL={ok:'Nominal',warn:'Degrading',fail:'Failed',restart:'Restarting',cal:'Recalibrating',replace:'Replace sensor'};
+const LVL=s=>s==='fail'||s==='replace'?'Critical':s==='warn'?'Warning':'Recovering',LO={Critical:0,Warning:1,Recovering:2};
+const dur=s=>s<60?Math.round(s)+' s':Math.floor(s/60)+' min '+Math.round(s%60)+' s';
+const val=(v,s)=>v==null?'No data':(+v).toFixed(s.d||0)+' '+(s.unit||'');
+function build(){
+const now=A.now(),S=A.sensors(),ev=A.events(),inc=A.incidents(),mis=A.missing(),R={now,sys:A.system};
+R.cnt={n:S.length,ok:0,warn:0,rec:0,fail:0};
+S.forEach(s=>{if(s.st==='ok')R.cnt.ok++;else if(s.st==='warn')R.cnt.warn++;else if(s.st==='fail'||s.st==='replace')R.cnt.fail++;else R.cnt.rec++});
+const abn=S.filter(s=>s.st!=='ok').sort((a,b)=>RANK[b.st]-RANK[a.st]);
+R.att=abn.map(s=>({lvl:LVL(s.st),t:s.id+' · '+s.name+' · '+s.asset,d:LBL[s.st]+'. Reading: '+val(s.value,s)+(s.conf!=null?'. Confidence '+Math.round(s.conf*100)+'%':'')+'.'}));
+S.filter(s=>s.st==='ok'&&s.value!=null&&s.warn!=null&&(s.low?s.value<s.warn:s.value>s.warn)).forEach(s=>R.att.push({lvl:'Warning',t:s.id+' · '+s.name+' · '+s.asset,d:'Reading '+val(s.value,s)+' is outside its warning limit of '+val(s.warn,s)+'.'}));
+R.att.sort((a,b)=>LO[a.lvl]-LO[b.lvl]);
+const nc=R.att.filter(a=>a.lvl==='Critical').length,nw=R.att.filter(a=>a.lvl==='Warning').length;
+R.head=nc?'Immediate attention required':nw?'Attention needed':R.att.length?'Recovering, no action yet':inc.length?'Recovered, no open issues':'All sensors nominal';
+R.hc=nc?'c':nw?'w':'o';
+const rq=[],seen={},add=(p,t)=>{if(!seen[t]){seen[t]=1;rq.push({p,t})}};
+inc.filter(i=>!i.resolved).forEach(i=>i.fix.forEach(f=>add(i.hard?'High':'Medium',i.sensorId+': '+f)));
+const cd=S.filter(s=>s.calDays!=null&&s.calDays>=s.calInt*.88).sort((a,b)=>b.calDays-a.calDays);
+cd.slice(0,6).forEach(s=>add('Low','Calibration due soon: '+s.id+' ('+s.calDays+' of '+s.calInt+' days)'));
+if(cd.length>6)add('Low','Plus '+(cd.length-6)+' more sensors close to their calibration interval');
+inc.forEach(i=>i.prevent&&add('Preventive',i.asset+': '+i.prevent));
+const PO={High:0,Medium:1,Low:2,Preventive:3};rq.sort((a,b)=>PO[a.p]-PO[b.p]);R.req=rq;
+R.tl=ev.map(e=>({t:A.clock(e.t),id:e.id,asset:e.asset,kind:e.kind,title:e.title,d:e.detail}));
+R.inc=inc;R.mis=mis.map(m=>({id:m.id,name:m.name,asset:m.asset,from:A.clock(m.a),to:m.b==null?null:A.clock(m.b),secs:(m.b==null?now:m.b)-m.a,last:m.last==null?'Not recorded':val(m.last,m)}));
+R.al=ev.filter(e=>e.kind==='fail'||e.kind==='warn').map(e=>({lvl:e.kind==='fail'?'Critical':'Warning',t:A.clock(e.t),text:e.title+' · '+e.id+' · '+e.asset}));
+R.log=ev.slice().reverse().map(e=>A.clock(e.t)+'  '+e.id+'  ['+e.kind+']  '+e.title+(e.detail?': '+e.detail:''));
+R.rd=S.slice().sort((a,b)=>RANK[b.st]-RANK[a.st]||(a.id<b.id?-1:1)).map(s=>({id:s.id,name:s.name,asset:s.asset,st:s.st,v:val(s.value,s),lim:s.warn!=null?val(s.warn,s)+' / '+val(s.crit,s):val(s.crit,s),conf:s.conf==null?'n/a':Math.round(s.conf*100)+'%',cal:s.calDays==null?'n/a':s.calDays+' d'}));
+return R}
+const sec=(h,n,b)=>'<section><h3>'+h+(n!=null?' <i>'+n+'</i>':'')+'</h3>'+b+'</section>',none=t=>'<p class="ar-n">'+t+'</p>';
+const tbl=(hd,rows)=>'<div class="ar-t"><table><tr>'+hd.map(h=>'<th>'+h+'</th>').join('')+'</tr>'+rows.map(r=>'<tr>'+r.map(c=>'<td>'+c+'</td>').join('')+'</tr>').join('')+'</table></div>';
+function html(R){
+const k=(n,l,c)=>'<div class="ar-k '+(c||'')+'"><b>'+n+'</b><span>'+l+'</span></div>';
+let h='<div class="ar-h ar-'+R.hc+'"><b>'+E(R.head)+'</b><span>'+R.att.length+' open item'+(R.att.length==1?'':'s')+' · '+R.inc.length+' incident'+(R.inc.length==1?'':'s')+' this session</span></div>';
+h+='<div class="ar-kp">'+k(R.cnt.n,'Sensors')+k(R.cnt.ok,'Nominal','g')+k(R.cnt.warn,'Degrading','w')+k(R.cnt.rec,'Recovering','b')+k(R.cnt.fail,'Failed','c')+k(R.al.length,'Alerts')+'</div>';
+h+=sec('Needs immediate attention',R.att.length,R.att.length?'<ul class="ar-l">'+R.att.map(a=>'<li class="l'+a.lvl[0]+'"><b>'+a.lvl+'</b> '+E(a.t)+'<br><span>'+E(a.d)+'</span></li>').join('')+'</ul>':none('Nothing needs attention right now.'));
+h+=sec('Timeline: what happened',R.tl.length,R.tl.length?'<ol class="ar-tl">'+R.tl.map(e=>'<li class="k-'+e.kind+'"><time>'+E(e.t)+'</time><div><b>'+E(e.title)+'</b> <em>'+E(e.id)+' · '+E(e.asset)+'</em>'+(e.d?'<p>'+E(e.d)+'</p>':'')+'</div></li>').join('')+'</ol>':none('No events yet. Use Run failure to start one.'));
+h+=sec('Failures and root cause',R.inc.length,R.inc.length?R.inc.map(i=>'<div class="ar-c"><b>'+E(i.id)+' · '+E(i.sensorId)+' ('+E(i.name)+') on '+E(i.asset)+'</b> <span class="ar-p '+(i.resolved?'g':'c')+'">'+(i.resolved?'Resolved':'Open')+' · '+(i.hard?'Hardware failure':'Recoverable fault')+'</span><p>Started '+E(A.clock(i.start))+(i.end!=null?', ended '+E(A.clock(i.end)):', still open')+'. Root cause: '+E(i.cause)+'.</p>'+(i.chain.length?'<p class="ar-ch">'+i.chain.map(E).join(' → ')+'</p>':'')+(i.factors&&i.factors.length?'<p class="ar-n">Contributing factors (model estimate): '+i.factors.map(f=>E(f[0])+' '+f[1]+'%').join(', ')+'</p>':'')+'</div>').join(''):none('No failures this session.'));
+h+=sec('Missing data values',R.mis.length,R.mis.length?tbl(['Sensor','Asset','No data from','To','Duration','Last good reading'],R.mis.map(m=>[E(m.id+' '+m.name),E(m.asset),E(m.from),m.to?E(m.to):'<b class="ar-r">Still missing</b>',dur(m.secs),E(m.last)])):none('No gaps in sensor data.'));
+h+=sec('Alerts',R.al.length,R.al.length?'<ul class="ar-l">'+R.al.slice().reverse().map(a=>'<li class="l'+a.lvl[0]+'"><b>'+a.lvl+'</b> <time>'+E(a.t)+'</time> '+E(a.text)+'</li>').join('')+'</ul>':none('No alerts raised.'));
+h+=sec('Major requirements',R.req.length,R.req.length?'<ul class="ar-l">'+R.req.map(r=>'<li class="p'+r.p[0]+'"><b>'+r.p+'</b> '+E(r.t)+'</li>').join('')+'</ul>':none('No actions required.'));
+h+=sec('Sensor readings',R.rd.length,tbl(['Sensor','Asset','State','Reading','Warn / critical','Confidence','Calibrated'],R.rd.map(r=>['<b>'+E(r.id)+'</b> '+E(r.name),E(r.asset),'<span class="ar-p s-'+r.st+'">'+LBL[r.st]+'</span>',r.v==='No data'?'<b class="ar-r">No data</b>':E(r.v),E(r.lim),E(r.conf),E(r.cal)])));
+h+=sec('Log',R.log.length,R.log.length?'<pre class="ar-log">'+R.log.map(E).join('\n')+'</pre>':none('Log is empty.'));
+return h}
+function text(R){
+const L=[R.sys+': automated report','Generated '+A.clock(R.now)+' · '+R.head,'Sensors '+R.cnt.n+', nominal '+R.cnt.ok+', degrading '+R.cnt.warn+', recovering '+R.cnt.rec+', failed '+R.cnt.fail,''];
+const S=(h,a)=>{L.push(h.toUpperCase());a.length?a.forEach(x=>L.push('  '+x)):L.push('  None');L.push('')};
+S('Needs immediate attention',R.att.map(a=>a.lvl+': '+a.t+'. '+a.d));
+S('Timeline',R.tl.map(e=>e.t+'  '+e.title+' ('+e.id+')'+(e.d?': '+e.d:'')));
+S('Failures and root cause',R.inc.map(i=>i.id+' '+i.sensorId+' on '+i.asset+': '+(i.resolved?'resolved':'open')+', '+(i.hard?'hardware failure':'recoverable')+'. Cause: '+i.cause+'. '+i.chain.join(' > ')));
+S('Missing data values',R.mis.map(m=>m.id+' '+m.name+': no data '+m.from+' to '+(m.to||'now')+' ('+dur(m.secs)+'), last good '+m.last));
+S('Alerts',R.al.map(a=>a.t+'  '+a.lvl+': '+a.text));
+S('Major requirements',R.req.map(r=>r.p+': '+r.t));
+S('Sensor readings',R.rd.map(r=>r.id+' '+r.name+' | '+r.asset+' | '+LBL[r.st]+' | '+r.v+' | limits '+r.lim+' | confidence '+r.conf));
+S('Log',R.log);return L.join('\n')}
+if(!$('arcRepCss')){const st=D.createElement('style');st.id='arcRepCss';st.textContent='#arcRep{position:fixed;inset:0;z-index:300;background:#050506;color:#ececf0;overflow:auto;font:14px/1.5 "Inter Tight",system-ui,sans-serif;padding:0 clamp(14px,4vw,48px) 48px}#arcRep[hidden]{display:none}.ar-top{position:sticky;top:0;background:#050506;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:center;padding:18px 0 12px;border-bottom:1px solid #1d1d21;z-index:2}.ar-top h2{margin:0;font-size:1.6rem;letter-spacing:-.03em}.ar-top p{margin:2px 0 0;color:#8c8c95;font-size:.85rem}.ar-b{display:flex;gap:8px;flex-wrap:wrap}.ar-b button{height:38px;padding:0 18px;border-radius:99px;border:1px solid #2a2a30;background:none;color:#ececf0;font:500 14px inherit;cursor:pointer}.ar-b button:hover{border-color:#6a6a72}.ar-b .p{background:linear-gradient(180deg,#fff,#c9c9cf);color:#0a0a0b;border-color:transparent}#arBody{max-width:1100px;margin:0 auto}#arcRep section{margin-top:28px}#arcRep h3{margin:0 0 10px;font-size:.8rem;text-transform:uppercase;letter-spacing:.09em;color:#8c8c95}#arcRep h3 i{font-style:normal;background:#1d1d21;border-radius:99px;padding:1px 9px;margin-left:6px;color:#ececf0}.ar-h{margin-top:20px;border:1px solid #2a2a30;border-left-width:5px;border-radius:12px;padding:14px 18px;display:grid;gap:2px}.ar-h b{font-size:1.4rem;letter-spacing:-.02em}.ar-h span{color:#8c8c95}.ar-c{border-color:#ff6b57}.ar-w{border-color:#ffb53d}.ar-o{border-color:#3be0ae}.ar-kp{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:10px;margin-top:14px}.ar-k{border:1px solid #2a2a30;border-radius:12px;padding:10px 14px}.ar-k b{display:block;font-size:1.7rem;letter-spacing:-.03em}.ar-k span{color:#8c8c95;font-size:.8rem}.ar-k.g b{color:#3be0ae}.ar-k.w b{color:#ffb53d}.ar-k.c b{color:#ff6b57}.ar-k.b b{color:#6bb0ff}.ar-l{list-style:none;margin:0;padding:0;display:grid;gap:6px}.ar-l li{border-left:3px solid #2a2a30;padding:6px 0 6px 12px;background:#0a0a0c;border-radius:0 8px 8px 0}.ar-l li span{color:#9b9ba6}.ar-l .lC,.ar-l .pH{border-left-color:#ff6b57}.ar-l .lW,.ar-l .pM{border-left-color:#ffb53d}.ar-l .lR,.ar-l .pL{border-left-color:#6bb0ff}.ar-l .pP{border-left-color:#3be0ae}.ar-l time{color:#8c8c95;margin:0 6px;font-variant-numeric:tabular-nums}.ar-tl{list-style:none;margin:0;padding:0 0 0 12px;border-left:1px solid #2a2a30}.ar-tl li{display:grid;grid-template-columns:78px 1fr;gap:10px;padding:5px 0;position:relative}.ar-tl li::before{content:"";position:absolute;left:-17px;top:11px;width:9px;height:9px;border-radius:50%;background:#55555c}.ar-tl .k-fail::before{background:#ff6b57}.ar-tl .k-warn::before{background:#ffb53d}.ar-tl .k-ok::before{background:#3be0ae}.ar-tl .k-act::before{background:#6bb0ff}.ar-tl time{color:#8c8c95;font-variant-numeric:tabular-nums}.ar-tl em{color:#8c8c95;font-style:normal;font-size:.85rem}.ar-tl p{margin:0;color:#9b9ba6;font-size:.88rem}.ar-c b{font-size:1rem}.ar-c{border:1px solid #2a2a30;border-radius:12px;padding:12px 16px;margin-bottom:10px}.ar-c p{margin:6px 0 0}.ar-ch{color:#cfcfd6}.ar-n{color:#8c8c95;margin:6px 0 0}.ar-p{display:inline-block;font-size:.78rem;border:1px solid #2a2a30;border-radius:99px;padding:0 9px;color:#8c8c95;white-space:nowrap}.ar-p.g,.ar-p.s-ok{color:#3be0ae;border-color:#3be0ae}.ar-p.c,.ar-p.s-fail,.ar-p.s-replace{color:#ff6b57;border-color:#ff6b57}.ar-p.s-warn{color:#ffb53d;border-color:#ffb53d}.ar-p.s-restart,.ar-p.s-cal{color:#6bb0ff;border-color:#6bb0ff}.ar-r{color:#ff6b57}.ar-t{overflow-x:auto;max-height:420px;overflow-y:auto;border:1px solid #1d1d21;border-radius:10px}.ar-t table{border-collapse:collapse;width:100%;min-width:720px;font-size:.88rem}.ar-t th{position:sticky;top:0;background:#0e0e12;text-align:left;color:#8c8c95;font-weight:500;padding:8px 10px}.ar-t td{padding:7px 10px;border-top:1px solid #1d1d21;font-variant-numeric:tabular-nums}.ar-log{margin:0;max-height:300px;overflow:auto;background:#08080a;border:1px solid #1d1d21;border-radius:10px;padding:12px;font:12px/1.6 ui-monospace,Menlo,monospace;color:#b9b9c1;white-space:pre-wrap}';D.head.appendChild(st)}
+const ov=D.createElement('div');ov.id='arcRep';ov.hidden=true;ov.setAttribute('role','dialog');ov.setAttribute('aria-label','Automated report');
+ov.innerHTML='<div class="ar-top"><div><h2>Automated report</h2><p id="arSub"></p></div><div class="ar-b"><button id="arCopy">Copy report</button><button id="arDl">Download .txt</button><button id="arX" class="p">Close</button></div></div><div id="arBody"></div>';D.body.appendChild(ov);
+let R=null;
+function paint(){try{R=build();$('arBody').innerHTML=html(R);$('arSub').textContent=R.sys+' · updated '+A.clock(R.now)+' · refreshes automatically'}catch(e){$('arBody').innerHTML=none('Report could not be built: '+E(e.message))}}
+function badge(){const b=$('btnAutoRep');if(!b)return;try{const S=A.sensors(),n=S.filter(s=>s.st==='fail'||s.st==='replace'||s.st==='warn').length;b.textContent=n?'Report ('+n+')':'Report'}catch(e){}}
+let tm=null;
+const open=()=>{paint();ov.hidden=false;ov.scrollTop=0;clearInterval(tm);tm=setInterval(()=>{if(!ov.hidden){const y=ov.scrollTop;paint();ov.scrollTop=y}},1500)},close=()=>{ov.hidden=true;clearInterval(tm)};
+$('arX').onclick=close;D.addEventListener('keydown',e=>{if(e.key==='Escape'&&!ov.hidden)close()});
+$('arCopy').onclick=()=>{const t=text(R||build()),b=$('arCopy');(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>b.textContent='Copied',()=>b.textContent='Use Download');setTimeout(()=>b.textContent='Copy report',1800)};
+$('arDl').onclick=()=>{const t=text(R||build()),a=D.createElement('a');a.href=URL.createObjectURL(new Blob([t],{type:'text/plain'}));a.download=(A.system||'arctic').replace(/\W+/g,'-').toLowerCase()+'-report.txt';D.body.appendChild(a);a.click();a.remove()};
+let tries=0;(function wire(){const b=$('btnAutoRep');if(b){b.onclick=open;badge();setInterval(badge,1500)}else if(tries++<40)setTimeout(wire,250)})();
+try{arcticPhone(A)}catch(e){console.warn('phone',e)}return{open,close}}
+
+;try{arcticReport({system:document.title,now:()=>NOW,clock:t=>clock(t),
+sensors:()=>SENSORS.map(s=>{const T=s.T,t=NOW;return{id:s.id,name:s.name||T.n,asset:s.asset.name,st:status(s,t),value:reading(s,t),conf:confidence(s,t),unit:T.u,d:T.d,warn:T.warn,crit:T.crit,low:T.low,calDays:s.cal.daysAgo,calInt:s.cal.interval}}),
+events:()=>{const o=[];INCIDENTS.forEach(i=>i.events.forEach(e=>{const t=i.t0+e.dt;if(t<=NOW)o.push({t,id:i.sensor.id,asset:i.asset.name,kind:e.kind==='cause'?'warn':e.kind,title:e.title,detail:e.detail})}));return o.sort((a,b)=>a.t-b.t)},
+incidents:()=>INCIDENTS.map(i=>{const res=i.isHard?(i.replaced!=null&&NOW>=i.replaced):NOW>=i.end;return{id:i.id,sensorId:i.sensor.id,name:i.sensor.name||i.sensor.T.n,asset:i.asset.name,hard:i.isHard,resolved:res,start:i.t0,end:res?(i.isHard?i.replaced:i.end):null,cause:i.cause,chain:i.chain,fix:i.fix,prevent:i.prevent,factors:i.factors}}),
+missing:()=>{const o=[];INCIDENTS.forEach(i=>{const s=i.sensor,T=s.T,res=i.isHard?(i.replaced!=null&&NOW>=i.replaced):NOW>=i.end,hi=res?Math.min(NOW,i.isHard?i.replaced:i.end):NOW;let a=null,lg=null,lw=null;for(let t=i.t0;t<=hi+.01;t+=.5){const v=reading(s,t);if(v==null){if(a==null){a=t;lw=lg}}else{if(a!=null){o.push({id:s.id,name:s.name||T.n,asset:i.asset.name,a,b:t,last:lw,d:T.d,unit:T.u});a=null}lg=v}}if(a!=null)o.push({id:s.id,name:s.name||T.n,asset:i.asset.name,a,b:null,last:lw,d:T.d,unit:T.u})});return o}
+})}catch(e){console.warn('report',e)};
+
+/*ARCTIC-PHONE*/
+function arcticPhone(A){
+const D=document,$=i=>D.getElementById(i);
+let state='idle',seen={},queue=[],cur=[],ac=null,ringIv=null,callTm=null,tmr=null,tick=null,hideTm=null,t0=0,muted=false,speakerOn=true;
+const clean=s=>String(s||'').replace(/\s+/g,' ').replace(/[.\s]+$/,'');
+const mmss=s=>{const h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60,p=n=>String(n).padStart(2,'0');return (h?h+':':'')+p(m)+':'+p(x)};
+if(!$('arPhCss')){const st=D.createElement('style');st.id='arPhCss';st.textContent=`
+#arPh{position:absolute;left:16px;top:16px;z-index:30;width:244px;height:min(468px,calc(100% - 32px));display:flex;flex-direction:column;align-items:center;padding:26px 16px 20px;border-radius:36px;color:#ececf0;font:14px/1.4 "Inter Tight",system-ui,sans-serif;overflow:hidden;
+background:radial-gradient(120% 60% at 50% 0%,rgba(255,255,255,.07),transparent 60%),linear-gradient(180deg,#14141a,#08080a);border:1px solid rgba(255,255,255,.16);box-shadow:0 0 0 5px #0b0b0e,0 0 0 6px rgba(255,255,255,.12),0 24px 60px rgba(0,0,0,.55);animation:ppIn .32s cubic-bezier(.2,.8,.2,1) both}
+#arPh.fixed{position:fixed}
+#arPh[hidden]{display:none}
+#arPh.out{animation:ppOut .22s ease-in both}
+@keyframes ppIn{from{opacity:0;transform:translateX(-28px) scale(.97)}to{opacity:1;transform:none}}
+@keyframes ppOut{to{opacity:0;transform:translateX(-28px) scale(.97)}}
+#arPh .pp-name{font-weight:700;font-size:19px;letter-spacing:-.02em;text-align:center}
+#arPh .pp-time{margin-top:4px;font:500 16px/1.2 "Inter Tight",system-ui,sans-serif;color:#9b9ba6;font-variant-numeric:tabular-nums;letter-spacing:.02em}
+#arPh .pp-sub{margin-top:2px;font-size:12px;color:#7d7d88;text-align:center;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#arPh .pp-cap{flex:1 1 auto;min-height:0;margin:10px 0 8px;width:100%;display:flex;align-items:center;justify-content:center;text-align:center;font-size:12.5px;line-height:1.4;color:#d4d4db;overflow:hidden}
+#arPh .pp-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px 6px;width:100%}
+#arPh .pp-k{display:flex;flex-direction:column;align-items:center;gap:5px;background:none;border:0;padding:0;color:#ececf0;font:500 11.5px "Inter Tight",system-ui,sans-serif;cursor:pointer}
+#arPh .pp-k .c{width:54px;height:54px;border-radius:50%;display:grid;place-items:center;background:#1c1c22;border:1px solid rgba(255,255,255,.09);transition:background .18s,color .18s,transform .12s}
+#arPh .pp-k:hover .c{background:#26262d}
+#arPh .pp-k:active .c{transform:scale(.94)}
+#arPh .pp-k.on .c{background:linear-gradient(180deg,#fff,#c9c9cf);color:#0a0a0b;border-color:transparent}
+#arPh .pp-k[disabled]{opacity:.4;cursor:default}
+#arPh .pp-k svg{width:22px;height:22px;display:block}
+#arPh .pp-end,#arPh .pp-dec,#arPh .pp-acc{border:0;border-radius:50%;display:grid;place-items:center;color:#fff;cursor:pointer;transition:transform .12s,filter .18s}
+#arPh .pp-end:hover,#arPh .pp-dec:hover,#arPh .pp-acc:hover{filter:brightness(1.1)}
+#arPh .pp-end:active,#arPh .pp-dec:active,#arPh .pp-acc:active{transform:scale(.94)}
+#arPh .pp-end{margin-top:14px;width:60px;height:60px;background:linear-gradient(180deg,#ff6a58,#e0382b);box-shadow:0 6px 18px rgba(255,90,74,.25)}
+#arPh .pp-end svg{width:26px;height:26px;transform:rotate(135deg)}
+#arPh .pp-ringbtns{display:none;width:100%;justify-content:space-around;margin-top:6px}
+#arPh .pp-rb{display:flex;flex-direction:column;align-items:center;gap:6px;font-size:12px}
+#arPh .pp-dec,#arPh .pp-acc{width:60px;height:60px}
+#arPh .pp-dec{background:linear-gradient(180deg,#ff6a58,#e0382b)}
+#arPh .pp-acc{background:linear-gradient(180deg,#46e8b8,#1fb985)}
+#arPh .pp-dec svg,#arPh .pp-acc svg{width:26px;height:26px}
+#arPh .pp-dec svg{transform:rotate(135deg)}
+#arPh .pp-av{display:none;width:72px;height:72px;border-radius:50%;margin:0 auto 14px;background:linear-gradient(180deg,#fff,#c9c9cf);color:#0a0a0b;place-items:center}
+#arPh .pp-av svg{width:30px;height:30px}
+#arPh.ring .pp-av{display:grid;animation:ppPulse 1.1s ease-in-out infinite}
+@keyframes ppPulse{0%,100%{box-shadow:0 0 0 0 rgba(255,255,255,.35)}50%{box-shadow:0 0 0 14px rgba(255,255,255,0)}}
+#arPh.ring .pp-grid,#arPh.ring .pp-end{display:none}
+#arPh.ring .pp-ringbtns{display:flex}
+#arPh.ring .pp-cap{flex:0 0 auto;margin:12px 0 20px}
+#arPh.ring{justify-content:flex-start;padding-top:34px}
+#arPh.ring .pp-ringbtns{margin-top:auto}
+#arPh.ended .pp-grid{opacity:.45;pointer-events:none}
+#arPh.ended .pp-end{display:none}
+@media (max-width:860px),(max-height:640px){#arPh{width:210px;padding:18px 12px 14px;border-radius:30px;top:10px;left:10px}#arPh .pp-k .c{width:44px;height:44px}#arPh .pp-k svg{width:19px;height:19px}#arPh .pp-end{width:50px;height:50px;margin-top:8px}#arPh .pp-grid{gap:8px 4px}#arPh .pp-name{font-size:16px}#arPh .pp-cap{font-size:11.5px}}
+@media (max-width:860px){#arPh{top:64px;height:min(420px,calc(100% - 74px))}}
+`;D.head.appendChild(st)}
+const I={
+ mute:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3M8 21h8M4 4l16 16"/></svg>',
+ pad:'<svg viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="4.5" r="2"/><circle cx="12" cy="4.5" r="2"/><circle cx="19" cy="4.5" r="2"/><circle cx="5" cy="11" r="2"/><circle cx="12" cy="11" r="2"/><circle cx="19" cy="11" r="2"/><circle cx="5" cy="17.5" r="2"/><circle cx="12" cy="17.5" r="2"/><circle cx="19" cy="17.5" r="2"/><circle cx="12" cy="22" r="1.6"/></svg>',
+ spk:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 9.5v5h4l5 4v-13l-5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.2 5.8a9 9 0 0 1 0 12.4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>',
+ add:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>',
+ vid:'<svg viewBox="0 0 24 24" fill="currentColor"><rect x="2.5" y="6" width="13" height="12" rx="2.5"/><path d="M17.5 10.2l4-2.4v8.4l-4-2.4z"/></svg>',
+ usr:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9.2"/><circle cx="12" cy="9.6" r="3"/><path d="M6.2 18.4c1.4-2.4 3.4-3.4 5.8-3.4s4.4 1 5.8 3.4"/></svg>',
+ ph:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M6.6 10.8a15 15 0 006.6 6.6l2.2-2.2a1 1 0 011-.25 11.4 11.4 0 003.6.6 1 1 0 011 1V20a1 1 0 01-1 1A17 17 0 013 4a1 1 0 011-1h3.5a1 1 0 011 1c0 1.25.2 2.45.6 3.6a1 1 0 01-.25 1z"/></svg>'
+};
+const card=D.createElement('div');card.id='arPh';card.hidden=true;card.setAttribute('role','alertdialog');card.setAttribute('aria-label','System Alert phone call');
+const key=(id,ic,l,on,dis)=>'<button class="pp-k'+(on?' on':'')+'" id="'+id+'" type="button"'+(dis?' disabled':'')+' aria-pressed="'+(!!on)+'"><span class="c">'+ic+'</span>'+l+'</button>';
+card.innerHTML='<div class="pp-av">'+I.ph+'</div><div class="pp-name">System Alert</div><div class="pp-time" id="phTime">00:00</div><div class="pp-sub" id="phSub"></div><p class="pp-cap" id="phCap" aria-live="polite"></p>'
++'<div class="pp-grid">'+key('phMute',I.mute,'mute')+key('phPad',I.pad,'keypad')+key('phSpk',I.spk,'speaker',true)+key('phAdd',I.add,'add call')+key('phFt',I.vid,'FaceTime',false,true)+key('phCon',I.usr,'contacts')+'</div>'
++'<button class="pp-end" id="phEnd" type="button" aria-label="End call">'+I.ph+'</button>'
++'<div class="pp-ringbtns"><div class="pp-rb"><button class="pp-dec" id="phNo" type="button" aria-label="Decline">'+I.ph+'</button>Decline</div><div class="pp-rb"><button class="pp-acc" id="phYes" type="button" aria-label="Accept">'+I.ph+'</button>Accept</div></div>';
+const host=$('main')||D.body;if(host===D.body)card.classList.add('fixed');host.appendChild(card);
+const sub=t=>$('phSub').textContent=t,cap=t=>$('phCap').textContent=t,tm=t=>$('phTime').textContent=t;
+function beep(){try{ac=ac||new(window.AudioContext||window.webkitAudioContext)();if(ac.state==='suspended')ac.resume();[0,.45].forEach((o,k)=>{const os=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime+o;os.frequency.value=k?480:440;os.connect(g);g.connect(ac.destination);g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.15,t+.03);g.gain.setValueAtTime(.15,t+.35);g.gain.linearRampToValueAtTime(0,t+.4);os.start(t);os.stop(t+.42)});navigator.vibrate&&navigator.vibrate([300,150,300])}catch(x){}}
+function show(){clearTimeout(hideTm);card.classList.remove('out');card.hidden=false}
+function hide(ms){clearTimeout(hideTm);hideTm=setTimeout(()=>{if(state!=='idle')return;card.classList.add('out');hideTm=setTimeout(()=>{if(state==='idle'){card.hidden=true;card.className=card.classList.contains('fixed')?'fixed':''}},230)},ms||0)}
+function evs(n){try{return A.events().filter(e=>e.id===n.sensorId&&e.t>=n.start-.01)}catch(x){return[]}}
+function script(list){const s=['Hello. This is a system alert for '+A.system+'.',list.length===1?'A sensor incident is in progress.':list.length+' sensor incidents are in progress.'];
+list.forEach((n,i)=>{const w=list.length>1?['First','Second','Third','Next','Next'][Math.min(i,4)]+', ':'',ev=evs(n),failed=ev.some(e=>e.kind==='fail'),last=ev[ev.length-1];
+s.push(w+'the '+(n.name||'sensor')+' sensor on '+n.asset+(failed?' has failed.':' is showing a fault.'));
+if(last)s.push('Latest status: '+clean(last.title)+'.');
+if(n.cause)s.push('Likely cause: '+clean(n.cause)+'.');
+if(n.hard)s.push('This is a hardware failure. The sensor will not recover on its own and needs to be replaced.'+(n.fix&&n.fix[1]?' Action: '+clean(n.fix[1])+'.':''));
+else s.push('This looks recoverable. Self healing is running: the sensor restarts and recalibrates while the system carries on with the remaining sensors.')});
+s.push('Open the Report for the full timeline, missing data and sensor readings. Goodbye.');return s}
+function speak(lines,done){let i=0;const nxt=()=>{if(state!=='live')return;if(i>=lines.length){done();return}const l=lines[i++];cap(l);const SS=window.speechSynthesis,gap=Math.max(1800,l.length*60);if(!SS||muted){tmr=setTimeout(nxt,gap);return}
+let d=0;const go=()=>{if(d++)return;clearTimeout(tmr);nxt()};try{SS.cancel();const u=new SpeechSynthesisUtterance(l),v=(SS.getVoices()||[]).filter(x=>/^en/i.test(x.lang));u.rate=.98;u.volume=speakerOn?1:.35;if(v.length)u.voice=v.find(x=>/female|samantha|zira|aria|google uk english female/i.test(x.name))||v.find(x=>/en-(US|GB|IN)/i.test(x.lang))||v[0];u.onend=go;u.onerror=()=>setTimeout(go,gap);SS.speak(u);tmr=setTimeout(go,l.length*95+4000)}catch(x){tmr=setTimeout(nxt,gap)}};nxt()}
+function stopAll(){clearInterval(ringIv);clearTimeout(callTm);clearTimeout(tmr);clearInterval(tick);try{window.speechSynthesis&&window.speechSynthesis.cancel()}catch(x){}}
+function endCall(msg){stopAll();const secs=Math.round((Date.now()-t0)/1000);state='idle';card.classList.remove('live','ring');card.classList.add('ended');tm(mmss(secs));sub('Call ended');cap(msg||'Call ended');hide(2000);setTimeout(next,2600)}
+function ring(lines,label,where){if(state!=='idle')return;state='ring';cur=lines;show();card.className=(card.classList.contains('fixed')?'fixed ':'')+'ring';tm('incoming call');sub(label);cap(where);beep();ringIv=setInterval(beep,2600);callTm=setTimeout(()=>{if(state==='ring'){stopAll();state='idle';hide(0)}},30000)}
+function answer(){if(state!=='ring')return;stopAll();state='live';t0=Date.now();card.classList.remove('ring');card.classList.add('live');muted=false;speakerOn=true;$('phMute').classList.remove('on');$('phSpk').classList.add('on');
+if(typeof cur==='function')cur=cur();tm('00:00');sub('Arctic alert line');tick=setInterval(()=>tm(mmss(Math.round((Date.now()-t0)/1000))),250);speak(cur,()=>endCall())}
+function next(){if(state!=='idle'||!queue.length)return;const l=queue.splice(0);ring(()=>script(l.concat(queue.splice(0))),l.length+' sensor alert'+(l.length>1?'s':''),l.map(n=>n.asset).filter((v,i,a)=>a.indexOf(v)===i).join(', '))}
+$('phYes').onclick=answer;
+$('phNo').onclick=()=>{if(state==='ring'){stopAll();state='idle';hide(0);setTimeout(next,1500)}};
+$('phEnd').onclick=()=>{if(state==='live')endCall('You ended the call')};
+$('phMute').onclick=e=>{muted=!muted;e.currentTarget.classList.toggle('on',muted);e.currentTarget.setAttribute('aria-pressed',muted);try{muted&&window.speechSynthesis.cancel()}catch(x){}};
+$('phSpk').onclick=e=>{speakerOn=!speakerOn;e.currentTarget.classList.toggle('on',speakerOn);e.currentTarget.setAttribute('aria-pressed',speakerOn)};
+function testCall(){if(state!=='idle')return;ring(()=>['This is a test system alert from Arctic.','If you can hear this, phone alerts are working.','When a sensor fails, I will call you and tell you which one, why it failed, and what to do. Goodbye.'],'test call','Accept to hear the alert voice.')}
+/* the phone only appears for a live alert or simulation: a new incident rings it, otherwise it stays hidden */
+function scan(){try{A.incidents().forEach(i=>{if(i.start>A.now()+.01)return;const k='i'+i.id;if(seen[k])return;seen[k]=1;queue.push(i)})}catch(x){}next()}
+try{A.incidents().forEach(i=>{seen['i'+i.id]=1})}catch(x){}
+setInterval(scan,800);
+(function addTest(){const ab=D.querySelector('#arcRep .ar-b'),x=$('arX');if(ab&&x&&!$('arTest')){const b=D.createElement('button');b.id='arTest';b.textContent='Test phone call';b.onclick=()=>{$('arX').click();testCall()};ab.insertBefore(b,x)}})();
+return{testCall}}
+
+/*ARCTIC-AUTOFAIL*/
+function arcticAutoFail(O){
+const D=document,$=i=>D.getElementById(i),rnd=a=>a[Math.floor(Math.random()*a.length)];
+const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));const x=a[i];a[i]=a[j];a[j]=x}return a};
+let run=null;
+function pick(u){const all=O.pool();let c=all.filter(x=>!x.used&&!u.a[x.asset]&&!u.t[x.type]);if(!c.length)c=all.filter(x=>!x.used&&!u.a[x.asset]);if(!c.length)c=all.filter(x=>!u.a[x.asset]);if(!c.length)c=all.filter(x=>!u.s[x.id]);if(!c.length)return null;const x=rnd(c);u.a[x.asset]=u.t[x.type]=u.s[x.id]=1;return x}
+function label(){const b=$('btnRandFail');if(!b)return;if(run){const w=Date.now()<run.t0;b.textContent=w?'Failures starting':'Failures '+run.n+'/3 · '+Math.max(0,Math.ceil((run.end-Date.now())/1000))+' s';b.disabled=true}else{b.textContent='New random failures';b.disabled=false}}
+function start(){if(run)return;const u={a:{},t:{},s:{}},modes=O.modes?shuffle(['soft','hard',Math.random()<.5?'soft':'hard']):[null,null,null],W=[[2,10],[11,20],[21,29]],t0=Date.now()+2500;
+run={n:0,t0,end:t0+30000};
+W.forEach((w,i)=>setTimeout(()=>{try{const c=pick(u);if(c)O.fire(c,modes[i])}catch(e){console.warn('autofail',e)}if(run)run.n++;label()},2500+(w[0]+Math.random()*(w[1]-w[0]))*1000));
+setTimeout(()=>{run=null;label()},33000);label();const iv=setInterval(()=>{label();if(!run)clearInterval(iv)},500)}
+let tries=0;(function wire(){const b=$('btnRandFail');if(b){b.onclick=start;start()}else if(tries++<40)setTimeout(wire,250)})();
+return{start}}
+
+;try{arcticAutoFail({modes:true,pool:()=>SENSORS.filter(s=>status(s,NOW)==='ok').map(s=>({s,id:s.id,asset:s.asset.id,type:s.type,used:INCIDENTS.some(i=>i.sensor===s)})),fire:(c,m)=>runTest(c.s,m)})}catch(e){console.warn('autofail',e)};
+function replaceSensor(inc) {
+  if (inc.replaceAt != null) return;
+  inc.replaceAt = NOW; inc.replaced = NOW + 16;
+  if (inc.halt) inc.halt[1] = inc.replaced;
+  if (inc.lineHalt) inc.lineHalt[1] = inc.replaced;
+  inc.events.push(
+    { dt: NOW - inc.t0, kind: 'act', title: 'Technician dispatched', detail: 'Spare pulled from stores. Technician on the way.' },
+    { dt: NOW + 9 - inc.t0, kind: 'act', title: 'Sensor swapped', detail: 'New unit fitted. Zero and span calibration running.' },
+    { dt: NOW + 16 - inc.t0, kind: 'ok', title: 'Back online', detail: 'Verification passed. Asset released to run.' }
+  );
+  inc.end = inc.replaced;
+}
+const incidentFor = (s, t) => { for (let i = INCIDENTS.length - 1; i >= 0; i--) { const c = INCIDENTS[i]; if (c.sensor === s && t >= c.t0) return c; } return null; };
+
+/* status of a sensor at any time: ok | warn | fail | restart | cal | replace */
+function status(s, t) {
+  const c = incidentFor(s, t); if (!c) return 'ok';
+  const d = t - c.t0;
+  if (!c.isHard) return d < 5 ? 'ok' : d < 13 ? 'warn' : d < 18 ? 'fail' : d < 26 ? 'restart' : d < 32 ? 'cal' : 'ok';
+  if (c.replaced != null && t >= c.replaced) return 'ok';
+  if (c.replaceAt != null && t >= c.replaceAt + 9) return 'cal';
+  return d < 5 ? 'ok' : d < 13 ? 'warn' : d < 17 ? 'fail' : d < 24 ? 'restart' : 'replace';
+}
+const STATUS_LABEL = { ok: 'Nominal', warn: 'Degrading', fail: 'Failed', restart: 'Restarting', cal: 'Recalibrating', replace: 'Replace sensor' };
+
+/* nominal value, then fault shape on top. null = no signal */
+function nominal(s, t) {
+  const T = s.T;
+  return T.base + s.bias + T.amp * (.55 * vnoise(t * .7, s.seed) + .3 * vnoise(t * 2.9, s.seed + 5) + .35 * Math.sin(t * .21 + s.seed));
+}
+function reading(s, t) {
+  const c = incidentFor(s, t), v = nominal(s, t);
+  if (!c) return v;
+  const d = t - c.t0, T = s.T, st = status(s, t);
+  if (st === 'fail' || st === 'restart' || st === 'replace') return null;
+  if (st === 'cal') return v + T.amp * 2.2 * vnoise(t * 5, s.seed) * (c.isHard ? clamp((c.replaced - t) / 7, 0, 1) : clamp((c.t0 + 32 - t) / 6, 0, 1));
+  if (d >= 13) return v;
+  const k = smooth((d - 1) / 12), target = T.low ? T.crit * .55 : T.crit * 1.18;
+  return lerp(v, target, k * k) + vnoise(t * 7, s.seed + 9) * T.amp * 4 * k;
+}
+/* confidence 0..1 that a sensor's evidence says the asset is healthy */
+function confidence(s, t) {
+  const st = status(s, t), base = .965 + .02 * vnoise(t * .8, s.seed + 3);
+  if (st === 'fail' || st === 'restart' || st === 'replace') return null;
+  if (st === 'cal') return .8 + .1 * vnoise(t * 3, s.seed);
+  const c = incidentFor(s, t);
+  if (c && t - c.t0 < 13) return base - .75 * smooth((t - c.t0 - 2) / 11);
+  return base;
+}
+function fuse(a, t) {
+  let sum = 0, w = 0;
+  const parts = a.sensors.map(s => {
+    const st = status(s, t), c = confidence(s, t);
+    let wt = c == null ? 0 : st === 'warn' ? .3 : st === 'cal' ? .2 : 1;
+    if (c != null) { sum += c * wt; w += wt; }
+    return { s, c, wt, st };
+  });
+  parts.forEach(p => p.share = w ? p.wt / w : 0);
+  return { value: w ? sum / w : 0, parts, live: parts.filter(p => p.c != null).length };
+}
+function assetState(a, t) {
+  let worst = 'ok'; const rank = { ok: 0, cal: 1, warn: 2, restart: 3, fail: 4, replace: 5 };
+  a.sensors.forEach(s => { const st = status(s, t); if (rank[st] > rank[worst]) worst = st; });
+  return worst;
+}
+
+/* ============ UI + 3D overlays + main loop ============ */
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
+const STATE_HEX = { ok: 0x12c795, warn: 0xffab1f, fail: 0xff3d57, restart: 0x8f6bff, cal: 0x2f8cff, replace: 0xff3d57 };
+
+/* ---------- 3D sensor hardware + status dots ---------- */
+const sensorLayer = grp(scene);
+(function () {
+  SENSORS.forEach(s => {
+    const g = new THREE.Group(), t = s.type;
+    if (t === 'cam') { box(g, 'white', .5, .32, .34, 0, -.16, 0, .08); const l = cyl(g, 'black', .13, .13, .18, 0, 0, 0, 14); l.rotation.x = Math.PI / 2; l.position.set(0, 0, .24); }
+    else if (t === 'lidar') { cyl(g, 'black', .24, .24, .22, 0, -.14, 0, 18); cyl(g, glow, .245, .245, .05, 0, -.04, 0, 18); cyl(g, 'white', .2, .24, .1, 0, .08, 0, 18); }
+    else if (t === 'thermal') { box(g, 'dark', .38, .38, .38, 0, -.19, 0, .1); const l = cyl(g, glowWarm, .09, .09, .05, 0, 0, 0, 12); l.rotation.x = Math.PI / 2; l.position.set(0, 0, .2); }
+    else if (t === 'vib') { cyl(g, 'steel', .17, .17, .26, 0, -.13, 0, 6); cyl(g, 'blue', .1, .1, .12, 0, .13, 0, 10); }
+    else if (t === 'motion') { box(g, 'white', .36, .3, .22, 0, -.15, 0, .06); sph(g, mat('shell'), .12, 0, 0, .12); }
+    else { box(g, 'shell', .34, .24, .28, 0, -.12, 0, .07); cyl(g, 'blue', .06, .06, .14, 0, .12, 0, 8); }
+    g.traverse(o => { o.castShadow = false; });
+    sensorLayer.add(g); s.body = g;
+    s.dot = new THREE.Sprite(new THREE.SpriteMaterial({ map: dotTex, color: STATE_HEX.ok, transparent: true, depthTest: false, depthWrite: false, toneMapped: false }));
+    s.dot.renderOrder = 20; sensorLayer.add(s.dot);
+  });
+})();
+const _w = V3();
+function sensorWorld(s, out) {
+  const a = s.asset;
+  if (a.movingObj) { out.copy(s.off).applyQuaternion(a.movingObj.quaternion).add(a.movingObj.position); return out; }
+  if (a.moving) { const p = a.moving(); return out.set(p.x + (a.id.startsWith('ASRS') ? s.off.x : 0), s.off.y, a.pos.z + s.off.z); }
+  return out.copy(a.pos).add(s.off);
+}
+
+/* selection box, fault beacon, camera frustum */
+const selBox = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(1, 1, 1)), new THREE.LineBasicMaterial({ color: 0x2f7bff, toneMapped: false }));
+selBox.visible = false; scene.add(selBox);
+const beacon = grp(scene);
+const beamM = new THREE.MeshBasicMaterial({ color: 0xff3d57, transparent: true, opacity: .2, depthWrite: false, side: THREE.DoubleSide });
+const beam = new THREE.Mesh(new THREE.CylinderGeometry(.35, .35, 14, 18, 1, true), beamM); beacon.add(beam);
+const rings = [0, 1, 2].map(() => { const r = new THREE.Mesh(new THREE.RingGeometry(.9, 1, 48), new THREE.MeshBasicMaterial({ color: 0xff3d57, transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false })); r.rotation.x = -Math.PI / 2; beacon.add(r); return r; });
+const faultBox = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ color: 0xff3d57, transparent: true, opacity: .13, depthWrite: false }));
+scene.add(faultBox); beacon.visible = faultBox.visible = false;
+const smoke = (() => {
+  const arr = [];
+  for (let i = 0; i < 18; i++) { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: dotTex, color: 0x7d8695, transparent: true, depthWrite: false })); scene.add(s); s.visible = false; arr.push(s); }
+  return arr;
+})();
+const tech = person(scene, 'lime', 'blue'); tech.visible = false;
+box(tech, 'orange', .4, .28, .22, .55, .55, 0, .05);
+
+/* ---------- camera ---------- */
+let camTween = null, follow = null;
+const OVERVIEW = { target: V3(1, 0, 0), dist: 205, az: .5, el: .72 };
+function camPos(target, dist, az, el) { return V3(target.x + dist * Math.cos(el) * Math.sin(az), target.y + dist * Math.sin(el), target.z + dist * Math.cos(el) * Math.cos(az)); }
+function fly(target, dist, az, el, dur = 1.3) {
+  if (az == null) { const d = camera.position.clone().sub(controls.target); az = Math.atan2(d.x, d.z); }
+  if (el == null) el = .66;
+  camTween = { t: 0, dur, p0: camera.position.clone(), q0: controls.target.clone(), p1: camPos(target, dist, az, el), q1: target.clone() };
+  follow = null;
+}
+renderer.domElement.addEventListener('pointerdown', () => { camTween = null; follow = null; touring = false; $('btnTour').setAttribute('aria-pressed', 'false'); });
+renderer.domElement.addEventListener('wheel', () => { camTween = null; follow = null; }, { passive: true });
+
+let viewW = 1, viewH = 1, padL = 0, padR = 0, padT = 0, padB = 0;
+function resize() {
+  viewW = stage.clientWidth; viewH = stage.clientHeight;
+  if (viewW < 2 || viewH < 2) return;
+  renderer.setSize(viewW, viewH); camera.aspect = viewW / viewH;
+  padL = 0; padR = 0; padT = 12; padB = 12;
+  const freeW = viewW - padL - padR, freeH = viewH - padT - padB;
+  camera.zoom = clamp(Math.min(freeW / viewH / 1.62, freeH / viewH / .86), .3, 1.15);
+  camera.setViewOffset(viewW, viewH, (padR - padL) / 2, (padB - padT) / 2, viewW, viewH);
+  camera.updateProjectionMatrix();
+}
+addEventListener('resize', () => resize());
+if (window.ResizeObserver) new ResizeObserver(() => resize()).observe(stage);
+
+/* ---------- state ---------- */
+let selected = null, focusSensor = null, replay = null, activeInc = null, touring = false, showSensors = true, paused = false;
+const viewTime = () => replay ? replay.t : NOW;
+
+function select(a, opts = {}) {
+  const _was = !!selected; selected = a; document.body.classList.toggle('has-sel', !!a);
+  if (a) {
+    focusSensor = opts.sensor || a.sensors[0];
+    $('inspector').hidden = false; window.__setSide('diag');
+    buildInspector();
+    if (opts.fly !== false) {
+      const p = a.moving ? a.moving() : a.pos, sz = Math.max(...a.size);
+      fly(V3(a.id.startsWith('ASRS') ? a.pos.x : p.x, a.id === 'DRN-01' ? p.y : 1.5, a.id.startsWith('ASRS') ? a.pos.z : p.z), clamp(sz * 3.4 + 30, 46, 175));
+      setTimeout(() => { if (selected === a && a.movingObj) follow = a; }, 1350);
+    }
+  } else { $('inspector').hidden = true; if (_was) window.__setSide('report'); follow = null; }
+  resize();
+  document.querySelectorAll('.assetrow').forEach(b => b.classList.toggle('on', b.dataset.id === (a && a.id)));
+}
+
+/* ---------- picking ---------- */
+const ray = new THREE.Raycaster(), ptr = new THREE.Vector2();
+let down = null;
+function pick(e) {
+  const r = renderer.domElement.getBoundingClientRect();
+  ptr.set((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1);
+  ray.setFromCamera(ptr, camera);
+  if (showSensors) {
+    let best = null, bd = 12;
+    SENSORS.forEach(s => { sensorWorld(s, _w).project(camera); const d = Math.hypot((_w.x - ptr.x) * r.width / 2, (_w.y - ptr.y) * r.height / 2); if (d < bd) { bd = d; best = s; } });
+    if (best) return { asset: best.asset, sensor: best };
+  }
+  const hits = ray.intersectObjects(hitRoot.children);
+  if (!hits.length) return null;
+  /* prefer the smallest asset under the cursor */
+  hits.sort((a, b) => { const v = o => o.object.userData.asset.size.reduce((x, y) => x * y, 1); return v(a) - v(b); });
+  return { asset: hits[0].object.userData.asset };
+}
+renderer.domElement.addEventListener('pointerdown', e => down = [e.clientX, e.clientY]);
+renderer.domElement.addEventListener('pointerup', e => {
+  if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 6) return;
+  const h = pick(e);
+  if (h) select(h.asset, { sensor: h.sensor }); else select(null);
+});
+let hoverAt = 0;
+renderer.domElement.addEventListener('pointermove', e => {
+  if (performance.now() - hoverAt < 60 || e.buttons) { if (e.buttons) $('tip').hidden = true; return; }
+  hoverAt = performance.now();
+  const h = pick(e), tip = $('tip');
+  renderer.domElement.style.cursor = h ? 'pointer' : 'grab';
+  if (!h) { tip.hidden = true; return; }
+  const st = h.sensor ? status(h.sensor, viewTime()) : assetState(h.asset, viewTime());
+  tip.innerHTML = `<b>${h.sensor ? h.sensor.id + ' ' + h.sensor.T.n : h.asset.id + ' ' + h.asset.name}</b><span class="s-${st}">${STATUS_LABEL[st]}</span>`;
+  tip.hidden = false; tip.style.left = Math.min(e.clientX + 14, innerWidth - 240) + 'px'; tip.style.top = (e.clientY + 14) + 'px';
+});
+renderer.domElement.addEventListener('pointerleave', () => $('tip').hidden = true);
+
+/* ---------- inspector ---------- */
+function buildInspector() {
+  const a = selected;
+  $('insId').textContent = a.id + ' · ' + a.zone;
+  $('insName').textContent = a.name;
+  $('sensorList').innerHTML = a.sensors.map(s => `
+    <button class="sensor" data-k="${s.key}">
+      <span class="sw"></span>
+      <span class="sn"><b>${s.T.n}</b><small>${s.id}</small></span>
+      <span class="sv"><b></b><small>${s.T.u}</small></span>
+      <canvas width="240" height="48"></canvas>
+    </button>`).join('');
+  $('sensorList').querySelectorAll('.sensor').forEach(b => b.onclick = () => { focusSensor = SENSOR[b.dataset.k]; updateInspector(); });
+  $('reportBox').hidden = true;
+  updateInspector();
+}
+function spark(cv, series, opts) {
+  const g = cv.getContext('2d'), W = cv.width, H = cv.height;
+  g.clearRect(0, 0, W, H);
+  const all = series.flatMap(s => s.v).filter(v => v != null);
+  let lo = opts.lo ?? Math.min(...all), hi = opts.hi ?? Math.max(...all);
+  if (!isFinite(lo)) { lo = 0; hi = 1; }
+  if (hi - lo < (opts.minSpan || 1e-6)) { const m = (hi + lo) / 2; lo = m - (opts.minSpan || 1) / 2; hi = m + (opts.minSpan || 1) / 2; }
+  if (opts.grid) { g.strokeStyle = opts.grid; g.lineWidth = 1; for (let i = 1; i < 4; i++) { g.beginPath(); g.moveTo(0, H * i / 4); g.lineTo(W, H * i / 4); g.stroke(); } }
+  series.forEach(s => {
+    g.strokeStyle = s.c; g.lineWidth = s.w || 2; g.setLineDash(s.dash || []); g.beginPath(); let pen = false;
+    s.v.forEach((v, i) => {
+      if (v == null) { pen = false; return; }
+      const x = i / (s.v.length - 1) * W, y = H - 3 - (v - lo) / (hi - lo) * (H - 6);
+      pen ? g.lineTo(x, y) : g.moveTo(x, y); pen = true;
+    });
+    g.stroke(); g.setLineDash([]);
+    s.v.forEach((v, i) => { if (v == null) { g.fillStyle = 'rgba(255,61,87,.16)'; g.fillRect(i / (s.v.length - 1) * W - 2, 0, 4, H); } });
+  });
+}
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const FUSE_COLORS = ['#2f7bff', '#12b8a0', '#a76bff', '#ff8a2a', '#e2559c'];
+function history(fn, t, n = 80, span = 30) { return Array.from({ length: n }, (_, i) => { const tt = t - span + span * i / (n - 1); return fn(tt); }); }
+
+function updateInspector() {
+  if (!selected) return;
+  const a = selected, t = viewTime(), st = assetState(a, t), F = fuse(a, t);
+  const chip = $('insState'); chip.className = 'chip s-' + st; chip.textContent = st === 'ok' ? 'Healthy' : STATUS_LABEL[st];
+  $('fuseVal').textContent = (F.value * 100).toFixed(1) + '%';
+  $('fuseVote').textContent = F.live + ' of ' + a.sensors.length + ' sensors voting';
+  const hist = a.sensors.map(s => history(tt => { const c = confidence(s, tt); return c == null ? null : c * 100; }, t));
+  const fused = history(tt => fuse(a, tt).value * 100, t);
+  spark($('fuseChart'), [...hist.map((v, i) => ({ v, c: FUSE_COLORS[i], w: 1.5 })), { v: fused, c: css('--ink'), w: 3 }], { lo: 15, hi: 103, grid: css('--line') });
+  $('fuseKey').innerHTML = F.parts.map((p, i) => `<span><i style="background:${FUSE_COLORS[i]}"></i>${p.s.T.s} ${Math.round(p.share * 100)}%</span>`).join('') + '<span><i style="background:var(--ink)"></i>Fused</span>';
+  $('sensorList').querySelectorAll('.sensor').forEach((el, i) => {
+    const s = SENSOR[el.dataset.k], v = reading(s, t), sst = status(s, t);
+    el.className = 'sensor s-' + sst + (s === focusSensor ? ' on' : '');
+    el.querySelector('.sv b').textContent = v == null ? 'No signal' : v.toFixed(s.T.d);
+    spark(el.querySelector('canvas'), [{ v: history(tt => reading(s, tt), t, 60), c: sst === 'ok' ? css('--accent') : '#' + STATE_HEX[sst].toString(16).padStart(6, '0'), w: 2.5 }], { minSpan: s.T.amp * 6 });
+  });
+  const s = focusSensor, v = reading(s, t), sst = status(s, t), c = s.cal, T = s.T;
+  const max = T.low ? T.base * 1.06 : T.crit * 1.2;
+  const calAge = c.recalAt != null && t >= c.recalAt ? 'Just now' : c.daysAgo + ' days ago';
+  const calibrating = sst === 'cal' || sst === 'restart';
+  const drift = sst === 'warn' ? c.drift + 4 * smooth((t - (incidentFor(s, t)?.t0 || t)) / 13) : c.drift;
+  $('detail').innerHTML = `
+    <div class="dh"><b>${T.n}</b><span class="chip s-${sst}">${STATUS_LABEL[sst]}</span></div>
+    <div class="range" title="Warning and critical limits">
+      <i class="warnz" style="${T.low ? `left:${T.crit / max * 100}%;width:${(T.warn - T.crit) / max * 100}%` : `left:${T.warn / max * 100}%;width:${(T.crit - T.warn) / max * 100}%`}"></i>
+      <i class="critz" style="${T.low ? `left:0;width:${T.crit / max * 100}%` : `left:${T.crit / max * 100}%;right:0`}"></i>
+      ${v == null ? '' : `<em style="left:${clamp(v / max * 100, 0, 99)}%"></em>`}
+    </div>
+    <dl>
+      <dt>Warning / critical</dt><dd>${T.low ? '&lt;' : '&gt;'} ${T.warn} / ${T.crit} ${T.u}</dd>
+      <dt>Last calibration</dt><dd>${calibrating ? 'In progress' : calAge}</dd>
+      <dt>Zero offset</dt><dd>${(c.offset >= 0 ? '+' : '') + c.offset.toFixed(3)} %</dd>
+      <dt>Span gain</dt><dd>${c.gain.toFixed(4)}</dd>
+      <dt>Drift per month</dt><dd>${drift.toFixed(2)} %</dd>
+      <dt>Next due</dt><dd>in ${c.recalAt != null ? c.interval : c.interval - c.daysAgo} days</dd>
+      <dt>Sample age</dt><dd>${v == null ? 'stale' : (6 + Math.floor(hash(Math.floor(t * 3) + s.seed) * 9)) + ' ms'}</dd>
+      <dt>Serial · hours</dt><dd>${s.serial} · ${s.hours.toLocaleString('en-US')} h</dd>
+    </dl>`;
+}
+function reportText(a, t) {
+  const F = fuse(a, t);
+  return `DIAGNOSTIC REPORT (simulated)\n${a.id} ${a.name} · ${a.zone}\nGenerated ${clock(t)}\n\nFused health ${(F.value * 100).toFixed(1)}% · ${F.live}/${a.sensors.length} sensors voting\n\n` +
+    a.sensors.map(s => { const v = reading(s, t); return `${s.id.padEnd(14)} ${STATUS_LABEL[status(s, t)].padEnd(14)} ${v == null ? 'no signal' : v.toFixed(s.T.d) + ' ' + s.T.u}\n  calibrated ${s.cal.recalAt != null ? 'this session' : s.cal.daysAgo + ' d ago'} · offset ${s.cal.offset.toFixed(3)}% · gain ${s.cal.gain.toFixed(4)} · drift ${s.cal.drift.toFixed(2)}%/mo`; }).join('\n') +
+    '\n\nIncidents this session\n' + (INCIDENTS.filter(c => c.asset === a).map(c => `${c.id} ${clock(c.tFail)} ${c.sensor.id}: ${c.cause}`).join('\n') || 'None');
+}
+$('btnReport').onclick = () => { $('reportBox').hidden = false; $('reportText').textContent = reportText(selected, viewTime()); $('reportBox').scrollIntoView({ block: 'nearest', behavior: 'smooth' }); };
+$('btnCopy').onclick = () => {
+  const done = m => { $('btnCopy').textContent = m; setTimeout(() => $('btnCopy').textContent = 'Copy report', 1600); };
+  const sel = () => { getSelection().selectAllChildren($('reportText')); done('Selected, press copy'); };
+  navigator.clipboard ? navigator.clipboard.writeText($('reportText').textContent).then(() => done('Copied'), sel) : sel();
+};
+$('btnSelfTest').onclick = () => {
+  const s = focusSensor;
+  if (status(s, NOW) !== 'ok') { logLine(s, 'Self-test blocked while fault handling is active', 'warn'); return; }
+  logLine(s, 'Self-test and calibration check started', 'cal');
+  $('btnSelfTest').disabled = true;
+  setTimeout(() => { s.cal.recalAt = NOW; s.cal.offset *= .15; s.cal.gain = 1 + (s.cal.gain - 1) * .2; logLine(s, 'Calibration verified, offset trimmed to ' + s.cal.offset.toFixed(3) + ' %', 'ok'); $('btnSelfTest').disabled = false; updateInspector(); }, 2600);
+};
+$('btnFailThis').onclick = () => openFailDialog(selected, focusSensor);
+$('btnCloseIns').onclick = () => select(null);
+
+/* ---------- live diagnostics feed ---------- */
+const feed = $('feed');
+function logLine(s, text, level = 'ok') {
+  const li = document.createElement('li');
+  li.className = 's-' + level;
+  li.innerHTML = `<time>${clock(NOW)}</time><button>${s.id}</button><p>${esc(text)}</p>`;
+  li.querySelector('button').onclick = () => select(s.asset, { sensor: s });
+  feed.prepend(li);
+  while (feed.children.length > 60) feed.lastChild.remove();
+}
+let diagIdx = 0, diagN = 0;
+function diagTick() {
+  diagIdx = (diagIdx + 37) % SENSORS.length;
+  const s = SENSORS[diagIdx], v = reading(s, NOW);
+  if (status(s, NOW) !== 'ok' || v == null) return;
+  const k = ++diagN % 5, val = v.toFixed(s.T.d) + ' ' + s.T.u;
+  const msg = [`${s.T.n} ${val}, inside limits`, `Calibration check passed, offset ${s.cal.offset.toFixed(3)} %`, `Self-test OK, ${val}`, `Cross-check agrees with peers, ${val}`, `Heartbeat ${(4 + hash(diagN) * 9).toFixed(0)} ms, ${val}`][k];
+  logLine(s, msg, 'ok');
+}
+function updateSummary(t) {
+  const counts = { ok: 0, warn: 0, fail: 0, work: 0 };
+  SENSORS.forEach(s => { const x = status(s, t); counts[x === 'ok' ? 'ok' : x === 'warn' ? 'warn' : (x === 'restart' || x === 'cal') ? 'work' : 'fail']++; });
+  $('cOk').textContent = counts.ok; $('cWarn').textContent = counts.warn; $('cWork').textContent = counts.work; $('cFail').textContent = counts.fail;
+  $('kSensors').textContent = (SENSORS.length - counts.fail - counts.work) + '/' + SENSORS.length;
+  const halted = INCIDENTS.filter(c => c.halt && t > c.halt[0] && t < c.halt[1]).length;
+  const lineStop = HALTS_ACTIVE('CNV-BODY', t);
+  $('kOee').textContent = (87.4 + vnoise(t * .05, 3) * .8 - halted * 6.5 - (lineStop ? 14 : 0) - counts.fail * .4).toFixed(1) + '%';
+  $('kUnits').textContent = 412 + Math.floor(localT('CNV-BODY', t) / TAKT);
+  $('kPower').textContent = (3.82 + vnoise(t * .3, 8) * .12 - halted * .18 - (lineStop ? .5 : 0)).toFixed(2) + ' MW';
+  $('kLine').textContent = lineStop ? 'Line stopped' : halted ? 'Cell stopped' : counts.fail ? 'Degraded' : 'Running';
+  $('kLine').parentElement.className = 'kpi ' + (lineStop || halted ? 's-fail' : counts.fail || counts.work ? 's-warn' : 's-ok');
+  /* per type coverage */
+  $('types').innerHTML = Object.entries(TYPES).map(([k, T]) => { const l = SENSORS.filter(s => s.type === k); const bad = l.filter(s => status(s, t) !== 'ok').length; return `<span class="${bad ? 's-warn' : ''}" title="${T.n}">${T.s} <b>${l.length - bad}/${l.length}</b></span>`; }).join('');
+  document.querySelectorAll('.assetrow').forEach(b => { const st = assetState(ASSET[b.dataset.id], t); b.querySelector('i').className = 's-' + st; });
+}
+$('assetList').innerHTML = [...ASSETS].sort((a, b) => a.zone.localeCompare(b.zone) || a.id.localeCompare(b.id)).map(a => `<button class="assetrow" data-id="${a.id}"><i></i><b>${a.id}</b><span>${a.name}</span></button>`).join('');
+$('assetList').querySelectorAll('button').forEach(b => b.onclick = () => select(ASSET[b.dataset.id]));
+document.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => {
+  document.querySelectorAll('[data-tab]').forEach(x => x.setAttribute('aria-selected', x === b));
+  ['feed', 'assetList', 'history'].forEach(id => $(id).hidden = id !== b.dataset.tab);
+});
+function renderHistory() {
+  $('history').innerHTML = INCIDENTS.length ? [...INCIDENTS].reverse().map(c => `<button class="hist" data-n="${c.n}"><b>${c.id} · ${c.sensor.id}</b><span>${c.cause}</span><small>${clock(c.tFail)} · ${c.isHard ? 'Hardware failure' : 'Self-recovering'} · open causal twin</small></button>`).join('') : '<p class="empty">No incidents yet. Run a fail test to create one.</p>';
+  $('history').querySelectorAll('button').forEach(b => b.onclick = () => openTwin(INCIDENTS[b.dataset.n - 1]));
+}
+renderHistory();
+
+/* ---------- fail test ---------- */
+const dlg = $('failDlg');
+function fillSensorSelect() { const a = ASSET[$('fAsset').value]; $('fSensor').innerHTML = a.sensors.map(s => `<option value="${s.key}">${s.T.n} (${s.id})</option>`).join(''); }
+$('fAsset').innerHTML = ASSETS.map(a => `<option value="${a.id}">${a.id} · ${a.name}</option>`).join('');
+$('fAsset').onchange = fillSensorSelect;
+function openFailDialog(a, s) {
+  $('fAsset').value = a ? a.id : 'WR-02'; fillSensorSelect();
+  $('fSensor').value = s ? s.key : (a ? a.sensors[0].key : 'WR-02:thermal');
+  dlg.hidden = false; $('fRun').focus();
+}
+$('btnFail').onclick = () => openFailDialog(selected, selected && focusSensor);
+$('fCancel').onclick = () => dlg.hidden = true;
+$('fRandom').onclick = () => { const s = SENSORS[Math.floor(Math.random() * SENSORS.length)]; $('fAsset').value = s.asset.id; fillSensorSelect(); $('fSensor').value = s.key; };
+$('fRun').onclick = () => {
+  const s = SENSOR[$('fSensor').value];
+  if (status(s, NOW) !== 'ok') { $('fNote').textContent = s.id + ' is already in a fault. Pick another sensor or finish that one.'; return; }
+  const busy = INCIDENTS.find(c => !c.done && NOW < c.tFail + 3);
+  if (busy) { $('fNote').textContent = 'A test is still building up on ' + busy.sensor.id + '. Wait for it to fail first.'; return; }
+  $('fNote').textContent = '';
+  const mode = document.querySelector('input[name=mode]:checked').value;
+  dlg.hidden = true; if (replay) closeTwin(); runTest(s, mode);
+};
+function runTest(s, mode) {
+  paused = false;
+  const inc = makeIncident(s, mode); activeInc = inc;
+  select(s.asset, { sensor: s });
+  logLine(s, 'Fail test ' + inc.id + ' injected (' + (inc.isHard ? 'hardware failure' : 'recoverable fault') + ')', 'cal');
+  renderHistory();
+  $('banner').hidden = false;
+}
+function bannerFor(c, t) {
+  const st = status(c.sensor, t), d = t - c.t0, b = $('banner');
+  const prog = (a, z) => Math.round(clamp((d - a) / (z - a), 0, 1) * 100);
+  let title, sub, bar = null, level = st;
+  if (c.done && c.replaced != null && t >= c.replaced || (!c.isHard && d >= 32)) { title = c.sensor.id + ' is back online'; sub = c.isHard ? 'Replaced, calibrated and verified at ' + clock(c.replaced) : 'Recovered by restart and recalibration at ' + clock(c.t0 + 32); level = 'ok'; }
+  else if (c.replaceAt != null) { title = st === 'cal' ? 'Calibrating replacement' : 'Technician on the way'; sub = c.sensor.id + ' · ' + c.asset.name; bar = Math.round(clamp((t - c.replaceAt) / 16, 0, 1) * 100); level = 'cal'; }
+  else if (d < 5) { title = 'Fail test armed on ' + c.sensor.id; sub = 'Fault building up. Watch the readings.'; level = 'cal'; }
+  else if (d < 13) { title = c.sensor.id + ' is degrading'; sub = 'Drifting away from its peers'; bar = prog(5, 13); }
+  else if (st === 'replace') { title = 'Sensor failed. Replace ' + c.sensor.id; sub = c.sensor.T.n + ' on ' + c.asset.name + ' failed at ' + clock(c.tFail); level = 'fail'; }
+  else if (st === 'restart') { title = 'Restarting ' + c.sensor.id; sub = c.isHard ? 'Attempting recovery' : 'Power cycle and self-test'; bar = prog(c.isHard ? 17 : 18, c.isHard ? 24 : 26); }
+  else if (st === 'cal') { title = 'Recalibrating ' + c.sensor.id; sub = 'Matching zero and span to reference and peers'; bar = prog(26, 32); }
+  else { title = 'Sensor failed alert: ' + c.sensor.id; sub = c.sensor.T.n + ' on ' + c.asset.name + ' failed at ' + clock(c.tFail); level = 'fail'; }
+  b.className = 'glass s-' + level;
+  $('bTitle').textContent = title; $('bSub').textContent = sub;
+  $('bBar').hidden = bar == null; if (bar != null) $('bBar').firstElementChild.style.width = bar + '%';
+  $('bTwin').hidden = d < 13;
+  $('bReplace').hidden = !(c.isHard && st === 'replace' && c.replaceAt == null);
+}
+$('bTwin').onclick = () => openTwin(activeInc);
+$('bReplace').onclick = () => { replaceSensor(activeInc); logLine(activeInc.sensor, 'Technician dispatched with spare part', 'cal'); };
+$('bClose').onclick = () => { $('banner').hidden = true; };
+
+/* log incident events as they happen */
+function incidentTick() {
+  INCIDENTS.forEach(c => {
+    while (c.fired < c.events.length && NOW >= c.t0 + c.events[c.fired].dt) {
+      const e = c.events[c.fired++];
+      logLine(c.sensor, e.title + '. ' + e.detail, { cause: 'cal', warn: 'warn', fail: 'fail', act: 'restart', ok: 'ok' }[e.kind]);
+      if (e.title === 'Sensor failed') { activeInc = c; $('banner').hidden = false; toast('Sensor failed: ' + c.sensor.id + ' at ' + clock(c.tFail)); renderHistory(); }
+      if (e.title === 'Replacement required') { activeInc = c; $('banner').hidden = false; toast('Replace sensor ' + c.sensor.id); }
+      if (e.title === 'Back online') { c.done = true; c.sensor.cal.recalAt = c.t0 + e.dt; c.sensor.cal.offset = .004; c.sensor.cal.gain = 1.0002; if (c.isHard) { c.sensor.hours = 0; c.sensor.serial = c.sensor.serial.replace(/\d{3}$/, m => String((+m + 271) % 1000).padStart(3, '0')); } toast(c.sensor.id + ' is back online'); }
+    }
+  });
+}
+let toastTimer;
+function toast(m) { const t = $('toast'); t.textContent = m; t.hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => t.hidden = true, 4200); }
+
+/* ---------- causal twin (rewind + replay) ---------- */
+function openTwin(c) {
+  if (NOW < c.tFail) { toast('The causal twin opens once the sensor has failed'); return; }
+  replay = { c, t: NOW, from: c.t0 - 6, speed: 1, playing: false, rewind: { a: NOW, b: c.t0 - 2, t: 0 } };
+  document.body.classList.add('replaying');
+  $('twin').hidden = false; $('banner').hidden = true;
+  select(c.asset, { sensor: c.sensor });
+  $('tTitle').textContent = c.id + ' · ' + c.sensor.T.n + ' on ' + c.asset.name;
+  $('tCause').textContent = c.cause;
+  $('tWhen').textContent = 'Started ' + clock(c.t0) + ' · failed ' + clock(c.tFail) + ' · ' + (c.tFail - c.t0).toFixed(0) + ' s warning';
+  $('tChain').innerHTML = c.chain.map(x => `<li>${x}</li>`).join('');
+  $('tFactors').innerHTML = c.factors.map(([n, p]) => `<div class="factor"><span>${n}</span><b>${p}%</b><i style="width:${p}%"></i></div>`).join('');
+  $('tFix').innerHTML = c.fix.map(x => `<li>${x}</li>`).join('');
+  $('tPrevent').textContent = c.prevent;
+  renderTwinEvents();
+}
+function twinRange() { const c = replay.c; return [c.t0 - 6, Math.max(c.t0 + 14, Math.min(NOW, c.end + 4))]; }
+function renderTwinEvents() {
+  const c = replay.c, [a, b] = twinRange();
+  const lost = c.isHard && c.asset.critical ? Math.round(((c.replaced != null ? Math.min(NOW, c.replaced) : NOW) - c.tFail)) : 0;
+  $('tImpact').textContent = c.isHard ? (c.asset.critical ? `${c.asset.name} stopped for ${lost} s${c.lineHalt ? ', main line held, about ' + Math.floor(lost / TAKT) + ' vehicles not built' : ''}` : 'No production stop. Coverage reduced until replaced.') : 'No production stop. Reduced confidence for 19 s.';
+  const shown = c.events.filter(e => c.t0 + e.dt <= NOW);
+  $('tMarks').innerHTML = shown.map((e, i) => `<button class="mark k-${e.kind}" style="left:${clamp((c.t0 + e.dt - a) / (b - a) * 100, 0, 100)}%" data-t="${c.t0 + e.dt}" title="${e.title}">${i + 1}</button>`).join('');
+  $('tEvents').innerHTML = shown.map((e, i) => `<li><button data-t="${c.t0 + e.dt}" class="k-${e.kind}"><b>${i + 1}. ${e.title}</b><time>${clock(c.t0 + e.dt)}</time><span>${e.detail}</span></button></li>`).join('');
+  document.querySelectorAll('#twin [data-t]').forEach(x => x.onclick = () => seek(+x.dataset.t + .05, false));
+  replay.shown = shown.length;
+}
+function seek(t, play) { replay.rewind = null; replay.t = t; replay.playing = play; updateTwin(); updateInspector(); }
+function updateTwin() {
+  const c = replay.c, [a, b] = twinRange(), t = replay.t;
+  if (c.events.filter(e => c.t0 + e.dt <= NOW).length !== replay.shown) renderTwinEvents();
+  $('tScrub').min = a; $('tScrub').max = b; $('tScrub').step = .1; if (document.activeElement !== $('tScrub') || replay.playing || replay.rewind) $('tScrub').value = t;
+  const rel = t - c.tFail;
+  $('tNow').textContent = clock(t) + '  ·  failure ' + (rel < 0 ? 'in ' + (-rel).toFixed(1) + ' s' : '+' + rel.toFixed(1) + ' s');
+  $('tPlay').textContent = replay.playing ? 'Pause' : 'Play';
+  const cur = c.events.reduce((m, e, i) => c.t0 + e.dt <= t ? i : m, -1);
+  const items = $('tEvents').children;
+  for (let i = 0; i < items.length; i++) items[i].classList.toggle('on', i === cur);
+  $('tCaption').textContent = replay.rewind ? 'Rewinding to the moment it started' : cur < 0 ? 'Before the fault: all sensors agree' : c.events[cur].title + ': ' + c.events[cur].detail;
+  const n = 140, ts = Array.from({ length: n }, (_, i) => a + (b - a) * i / (n - 1));
+  const cv = $('tChart'), peer = c.asset.sensors.find(s => s !== c.sensor);
+  spark(cv, [{ v: ts.map(x => { const v = confidence(c.sensor, x); return v == null ? null : v * 100; }), c: '#ff3d57', w: 3 }, { v: ts.map(x => fuse(c.asset, x).value * 100), c: css('--ink'), w: 2 }, { v: ts.map(x => confidence(peer, x) * 100), c: '#12b8a0', w: 1.5, dash: [5, 4] }], { lo: 10, hi: 104, grid: css('--line') });
+  const g = cv.getContext('2d'), x = (t - a) / (b - a) * cv.width;
+  g.strokeStyle = css('--accent'); g.lineWidth = 2; g.beginPath(); g.moveTo(x, 0); g.lineTo(x, cv.height); g.stroke();
+  const v = reading(c.sensor, t);
+  $('tReading').textContent = c.sensor.id + ' reads ' + (v == null ? 'no signal' : v.toFixed(c.sensor.T.d) + ' ' + c.sensor.T.u);
+}
+function closeTwin() {
+  if (!replay) return; const c = replay.c; replay = null;
+  document.body.classList.remove('replaying'); $('twin').hidden = true;
+  if (!c.done || activeInc === c) { activeInc = c; $('banner').hidden = false; }
+  updateInspector();
+}
+$('tClose').onclick = closeTwin;
+$('tPlay').onclick = () => { const [a, b] = twinRange(); replay.rewind = null; if (replay.t >= b - .1) replay.t = a; replay.playing = !replay.playing; updateTwin(); };
+$('tRoot').onclick = () => { replay.playing = false; replay.rewind = { a: replay.t, b: replay.c.t0 + .1, t: 0, stop: true }; };
+$('tFailAt').onclick = () => seek(replay.c.tFail + .05, false);
+$('tScrub').oninput = e => seek(+e.target.value, false);
+$('tSpeed').onclick = () => { replay.speed = replay.speed === 1 ? .35 : replay.speed === .35 ? 3 : 1; $('tSpeed').textContent = replay.speed + '×'; };
+
+/* ---------- toolbar ---------- */
+$('btnOverview').onclick = () => { touring = false; $('btnTour').setAttribute('aria-pressed', 'false'); select(null); fly(OVERVIEW.target, OVERVIEW.dist, OVERVIEW.az, OVERVIEW.el); };
+const ZONES = [['Stamping', -35, -28, 82], ['Body shop', 10, -26, 82], ['Paint shop', 41, -26, 74], ['Final assembly', 26, 2, 100], ['Battery line', 18, -12, 90], ['Machining', -48, -8, 80], ['Showroom', 33, 27, 108], ['Utilities', -52, 30, 88]];
+$('zoneSel').innerHTML = '<option value="">Go to area…</option>' + ZONES.map((z, i) => `<option value="${i}">${z[0]}</option>`).join('');
+$('zoneSel').onchange = e => { const z = ZONES[e.target.value]; if (z) { select(null); fly(V3(z[1], 1, z[2]), z[3], .45, .66); } e.target.value = ''; };
+$('btnSensors').onclick = () => { showSensors = !showSensors; $('btnSensors').setAttribute('aria-pressed', showSensors); };
+$('btnTour').onclick = () => { touring = !touring; $('btnTour').setAttribute('aria-pressed', touring); if (touring) { select(null); fly(V3(0, 0, 0), 215, .5, .6); } };
+$('btnLeft').onclick = () => { if (innerWidth <= 1040) { document.body.classList.toggle('show-left'); if (selected) select(null); } else { document.body.classList.toggle('hide-left'); resize(); } };
+const mq = matchMedia('(prefers-color-scheme: dark)');
+const themeNow = () => document.documentElement.dataset.theme || (mq.matches ? 'dark' : 'light');
+function syncTheme() { const night = themeNow() === 'dark'; applyTheme(night); $('btnTheme').textContent = night ? 'Day' : 'Night'; if (selected) updateInspector(); }
+$('btnTheme').onclick = () => { document.documentElement.dataset.theme = themeNow() === 'dark' ? 'light' : 'dark'; syncTheme(); };
+mq.addEventListener('change', syncTheme);
+new MutationObserver(syncTheme).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+addEventListener('keydown', e => { if (e.key === 'Escape') { if (!dlg.hidden) dlg.hidden = true; else if (replay) closeTwin(); else select(null); } });
+
+/* ---------- floating labels ---------- */
+const labelRoot = $('labels');
+const zoneLabels = [['Stamping', -35, 11.5, -28], ['Body shop', 10, 8.5, -30], ['Paint shop', 44, 9, -27], ['Final assembly', 28, 6, 3], ['Battery line', 14, 5.5, -13], ['Machining', -50, 6, -8], ['Showroom', 34, 8, 30], ['Utilities', -58, 13, 25], ['Control room', -27, 6.5, 27], ['Quality', -12, 6, 2], ['Packaging', -4, 6.5, 25]].map(([n, x, y, z]) => { const el = document.createElement('span'); el.className = 'zl'; el.textContent = n; labelRoot.appendChild(el); return { el, p: V3(x, y, z) }; });
+const pin = $('pin');
+function place(el, p) {
+  _w.copy(p).project(camera);
+  const x = (_w.x + 1) / 2 * viewW, y = (1 - _w.y) / 2 * viewH;
+  el.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) translate(-50%,-100%)`;
+  return _w.z < 1;
+}
+
+/* control room wall screen */
+function drawScreen(t) {
+  const g = screenCanvas.getContext('2d'); g.fillStyle = '#07101f'; g.fillRect(0, 0, 512, 160);
+  g.fillStyle = '#7fb0ff'; g.font = '600 18px sans-serif'; g.fillText('MERIDIAN LINE 1', 14, 26);
+  g.fillStyle = '#1d3a6b'; for (let i = 0; i < 24; i++) { const h = 30 + 60 * (vnoise(i * .6 + t * .4, 4) * .5 + .5); g.fillStyle = i % 7 === 3 ? '#35e0c0' : '#2f7bff'; g.fillRect(14 + i * 12, 145 - h, 8, h); }
+  SENSORS.forEach((s, i) => { g.fillStyle = '#' + STATE_HEX[status(s, t)].toString(16).padStart(6, '0'); g.fillRect(320 + (i % 15) * 12, 30 + Math.floor(i / 15) * 11, 8, 7); });
+  screenTex.needsUpdate = true;
+}
+
+/* ---------- main loop ---------- */
+let last = performance.now(), uiAcc = 0, diagAcc = 0, screenAcc = 9, spin = 0;
+const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+function frame(now) {
+  window.__frames = 1;
+  const dt = Math.min((now - last) / 1000, .1); last = now;
+  if (!paused) NOW += dt;
+  if (replay) {
+    if (replay.rewind) {
+      const r = replay.rewind; r.t += dt / 1.8; replay.t = lerp(r.a, r.b, smooth(r.t));
+      if (r.t >= 1) { replay.rewind = null; replay.playing = !r.stop; }
+    } else if (replay.playing) { replay.t += dt * replay.speed; const b = twinRange()[1]; if (replay.t >= b) { replay.t = b; replay.playing = false; } }
+  }
+  const t = viewTime();
+  ANIM.forEach(a => a.fn(t));
+
+  /* sensors */
+  sensorLayer.visible = showSensors;
+  const dist = camera.position.distanceTo(controls.target);
+  SENSORS.forEach(s => {
+    const p = sensorWorld(s, s.body.position), st = status(s, t), mine = selected === s.asset, bad = st !== 'ok';
+    const k = mine ? 1.25 : 1; s.body.scale.setScalar(k);
+    s.dot.position.set(p.x, p.y + .42 * k, p.z);
+    s.dot.material.color.setHex(STATE_HEX[st]);
+    const base = clamp(dist * .0062, .34, 1.25) * (mine ? 1.25 : .8);
+    s.dot.scale.setScalar(bad ? base * 2.1 * (1 + .25 * Math.sin(now / 130)) : s === focusSensor && mine ? base * 1.6 : base);
+  });
+
+  if (selected) {
+    const a = selected, h = a.hit;
+    selBox.visible = true; selBox.position.copy(h.position); selBox.rotation.copy(h.rotation); selBox.scale.set(a.size[0] + .4, a.size[1] + .2, a.size[2] + .4);
+  } else selBox.visible = false;
+
+  /* fault beacon on the worst active incident at this time */
+  const bad = [...INCIDENTS].reverse().find(c => ['fail', 'restart', 'replace', 'cal', 'warn'].includes(status(c.sensor, t)));
+  beacon.visible = faultBox.visible = !!bad; pin.hidden = !bad;
+  if (bad) {
+    const st = status(bad.sensor, t), col = STATE_HEX[st], p = sensorWorld(bad.sensor, V3());
+    beamM.color.setHex(col); beam.position.set(p.x, p.y + 7, p.z);
+    rings.forEach((r, i) => { const k = (now / 1600 + i / 3) % 1; r.position.set(p.x, .12, p.z); r.scale.setScalar(1.5 + k * 7); r.material.opacity = (1 - k) * .85; r.material.color.setHex(col); });
+    const h = bad.asset.hit; faultBox.position.copy(h.position); faultBox.rotation.copy(h.rotation); faultBox.scale.set(...bad.asset.size); faultBox.material.color.setHex(col); faultBox.material.opacity = .08 + .07 * Math.sin(now / 220);
+    pin.className = 'pin s-' + st;
+    pin.querySelector('b').textContent = st === 'replace' ? 'Sensor failed. Replace it' : STATUS_LABEL[st];
+    pin.querySelector('span').textContent = bad.sensor.id + ' · ' + bad.sensor.T.n;
+    pin.hidden = !place(pin, V3(p.x, p.y + 3.4, p.z));
+    pin.onclick = () => { activeInc = bad; if (!replay) { $('banner').hidden = false; bannerFor(bad, NOW); } select(bad.asset, { sensor: bad.sensor }); };
+  }
+  const hot = bad && bad.isHard && ['warn', 'fail', 'restart', 'replace'].includes(status(bad.sensor, t));
+  smoke.forEach((s, i) => {
+    s.visible = !!hot; if (!hot) return;
+    const p = sensorWorld(bad.sensor, V3()), k = (now / 2600 + i / smoke.length) % 1;
+    s.position.set(p.x + Math.sin(i * 2.4) * k * 1.2, p.y + k * 4.5, p.z + Math.cos(i * 3.1) * k * 1.2); s.scale.setScalar(.5 + k * 2.2); s.material.opacity = (1 - k) * .55;
+  });
+  /* technician walks in from the aisle */
+  const job = INCIDENTS.find(c => c.replaceAt != null && t >= c.replaceAt && t < c.replaced + 3);
+  tech.visible = !!job;
+  if (job) {
+    const p = sensorWorld(job.sensor, V3()), goal = V3(p.x + 1.2, 0, job.asset.pos.z + job.asset.size[2] / 2 + 1.1), from = V3(goal.x + 6, 0, 13);
+    const k = smooth((t - job.replaceAt) / 8); tech.position.lerpVectors(from, goal, k); tech.position.y = k < 1 ? Math.abs(Math.sin(t * 7)) * .08 : 0;
+    tech.rotation.y = k < 1 ? Math.atan2(goal.x - from.x, goal.z - from.z) : Math.atan2(p.x - goal.x, p.z - goal.z);
+  }
+
+  /* camera */
+  if (camTween) {
+    camTween.t += dt / camTween.dur; const k = smooth(camTween.t);
+    camera.position.lerpVectors(camTween.p0, camTween.p1, k); controls.target.lerpVectors(camTween.q0, camTween.q1, k);
+    if (camTween.t >= 1) camTween = null;
+  } else if (follow) {
+    const p = follow.moving(), d = V3(p.x - controls.target.x, (follow.id === 'DRN-01' ? p.y : 1.5) - controls.target.y, p.z - controls.target.z).multiplyScalar(.08);
+    controls.target.add(d); camera.position.add(d);
+  } else if (touring && !reduced) {
+    spin += dt * .07; camera.position.copy(camPos(controls.target, 215, .5 + Math.sin(spin) * .9, .58));
+  }
+  controls.update();
+  renderer.render(scene, camera);
+
+  const near = dist > 105 && !introOn;
+  zoneLabels.forEach(l => { const vis = near && place(l.el, l.p); l.el.hidden = !vis; });
+
+  /* slower UI work */
+  uiAcc += dt; diagAcc += dt; screenAcc += dt;
+  incidentTick();
+  if (diagAcc > 1.1) { diagAcc = 0; diagTick(); }
+  if (screenAcc > .5) { screenAcc = 0; drawScreen(t); }
+  if (uiAcc > .25) {
+    uiAcc = 0; updateSummary(t); updateInspector();
+    $('clock').textContent = clock(t);
+    if (activeInc && !$('banner').hidden) bannerFor(activeInc, NOW);
+    $('scanName').textContent = SENSORS[Math.floor(NOW * 14) % SENSORS.length].id;
+  }
+  if (replay) updateTwin();
+  requestAnimationFrame(frame);
+}
+
+/* ---------- start ---------- */
+$('kTotal').textContent = SENSORS.length; $('kAssets').textContent = ASSETS.length;
+syncTheme(); resize();
+camera.position.copy(camPos(OVERVIEW.target, OVERVIEW.dist, OVERVIEW.az, OVERVIEW.el)); controls.target.copy(OVERVIEW.target);
+for (let i = 14; i > 0; i--) diagTick();
+shellSet(0); wallSet(.1);
+window.__twin = { SENSOR, ASSET, runTest, openTwin, select, get now() { return NOW; }, skip(s) { for (let i = 0; i < s * 10; i++) { NOW += .1; incidentTick(); } }, get inc() { return INCIDENTS; }, replaceSensor, fly, V3 };
+requestAnimationFrame(frame);
+
+})();
+}catch(e){console.error(e);window.__arcticFail("Something went wrong while building the scene ("+(e&&e.message||e)+").",true)}};</script>
+</body></html>
